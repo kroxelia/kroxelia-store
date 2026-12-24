@@ -239,14 +239,29 @@
         document.getElementById("cartTotal").textContent = "$0.00";
         return;
       }
-      const totalQty = cart.reduce((s, i) => s + i.qty, 0);
-      let total = 0;
-      box.innerHTML = cart.map((item, idx) => {
-        const p = products.find(x => x.id === item.product_id);
-        if (!p) return "";
-        const price = getUnitPrice(p, totalQty);
-        const line = price * item.qty;
-        total += line;
+      const isLvProduct = (prod) => {
+    const text = `${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
+    return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+  };
+
+  const lvQty = cart.reduce((sum, item) => {
+    const prod = products.find((x) => x.id === item.product_id);
+    return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
+  }, 0);
+
+  const multiQty = cart.reduce((sum, item) => {
+    const prod = products.find((x) => x.id === item.product_id);
+    return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
+  }, 0);
+
+  let total = 0;
+  box.innerHTML = cart.map((item, idx) => {
+    const p = products.find((x) => x.id === item.product_id);
+    if (!p) return "";
+    const groupQty = isLvProduct(p) ? lvQty : multiQty;
+    const price = getUnitPrice(p, groupQty);
+    const line = price * item.qty;
+    total += line;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:8px 0;gap:10px;">
             <div>
