@@ -119,3 +119,97 @@ th { background: var(--surface); font-weight: 600; color: var(--muted); }
 /* Footer */
 footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 20px; margin-top: 40px; }
 .footer-inner { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; font-size: .86rem; color: var(--muted); }
+.pricing-tiers-section {
+  display: grid;
+  gap: 28px;
+  margin-top: 40px;
+  margin-bottom: 48px;
+}
+
+.pricing-card {
+  background: var(--surface, #f7f4ed);
+  border: 1px solid var(--border, #d8d0c0);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pricing-header {
+  text-align: center;
+  padding: 18px 20px;
+  background: #efe9dc;
+  border-bottom: 1px solid #b89f6a;
+}
+
+.pricing-header h2 {
+  margin: 0;
+  font-family: var(--font-serif, "Cormorant Garamond", serif);
+  font-size: 1.65rem;
+  letter-spacing: 0.03em;
+}
+
+.pricing-note {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+  color: var(--muted, #5c564c);
+}
+
+.pricing-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.pricing-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted, #5c564c);
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border, #d8d0c0);
+}
+
+.pricing-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #e6dfd1;
+}
+
+.pricing-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.gain-gold {
+  color: #967638;
+  font-weight: 600;
+}
+
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.lv-cell {
+  text-align: center;
+  border-right: 1px solid #d8d0c0;
+}
+
+.lv-cell:last-child {
+  border-right: none;
+}
+
+.lv-range {
+  padding: 14px 8px;
+  border-bottom: 1px solid #e6dfd1;
+  font-size: 1.05rem;
+}
+
+.lv-price {
+  padding: 16px 8px;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .lv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
