@@ -119,77 +119,111 @@ th { background: var(--surface); font-weight: 600; color: var(--muted); }
 /* Footer */
 footer { background: var(--surface); border-top: 1px solid var(--border); padding: 32px 20px; margin-top: 40px; }
 .footer-inner { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; font-size: .86rem; color: var(--muted); }
+/* ===== Tablas de Escalas - KROXELIA ===== */
 .pricing-tiers-section {
   display: grid;
-  gap: 28px;
-  margin-top: 40px;
-  margin-bottom: 48px;
+  gap: 32px;
+  max-width: 960px;
+  margin: 44px auto 56px;
+  font-family: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, sans-serif);
+  color: var(--ink, #1c1915);
+  -webkit-font-smoothing: antialiased;
 }
 
 .pricing-card {
-  background: var(--surface, #f7f4ed);
-  border: 1px solid var(--border, #d8d0c0);
-  border-radius: 6px;
+  background: var(--surface, #faf7f0);
+  border: 1px solid #d5cbb8;
+  border-radius: 8px;
   overflow: hidden;
+  box-shadow: 0 8px 24px rgba(28, 25, 21, 0.04);
 }
 
 .pricing-header {
   text-align: center;
-  padding: 18px 20px;
-  background: #efe9dc;
-  border-bottom: 1px solid #b89f6a;
+  padding: 20px 24px;
+  background: #f1eadc;
+  border-bottom: 1px solid #c3a86b;
 }
 
 .pricing-header h2 {
   margin: 0;
-  font-family: var(--font-serif, "Cormorant Garamond", serif);
-  font-size: 1.65rem;
-  letter-spacing: 0.03em;
+  font-family: var(--font-serif, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
 }
 
 .pricing-note {
-  margin: 8px 0 0;
-  font-size: 0.95rem;
-  color: var(--muted, #5c564c);
+  max-width: 620px;
+  margin: 8px auto 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #5b5449;
 }
 
 .pricing-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-table thead th {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #675f53;
+  padding: 15px 16px;
+  background: #f7f3ea;
+  border-bottom: 1px solid #dcd2c0;
+  vertical-align: middle;
+}
+
+.pricing-table tbody td {
+  padding: 16px 16px;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  border-bottom: 1px solid #ebe4d6;
+  vertical-align: middle;
   text-align: center;
 }
 
-.pricing-table th {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted, #5c564c);
-  padding: 14px 12px;
-  border-bottom: 1px solid var(--border, #d8d0c0);
-}
-
-.pricing-table td {
-  padding: 14px 12px;
-  border-bottom: 1px solid #e6dfd1;
+.pricing-table tbody tr:nth-child(even) td {
+  background: rgba(241, 234, 220, 0.35);
 }
 
 .pricing-table tbody tr:last-child td {
   border-bottom: none;
 }
 
-.gain-gold {
-  color: #967638;
+.pricing-table tbody td:nth-child(2) {
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
+.gain-gold {
+  color: #8f6e2d;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Colección Louis Vuitton: 5 columnas uniformes */
 .lv-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
 }
 
 .lv-cell {
+  display: grid;
+  grid-template-rows: 56px 64px;
+  align-items: center;
+  justify-items: center;
   text-align: center;
-  border-right: 1px solid #d8d0c0;
+  border-right: 1px solid #dcd2c0;
 }
 
 .lv-cell:last-child {
@@ -197,19 +231,55 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
 }
 
 .lv-range {
-  padding: 14px 8px;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 0.98rem;
+  font-weight: 500;
+  background: #f7f3ea;
   border-bottom: 1px solid #e6dfd1;
-  font-size: 1.05rem;
 }
 
 .lv-price {
-  padding: 16px 8px;
-  font-size: 1.2rem;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 1.18rem;
   font-weight: 600;
+  color: #1c1915;
 }
 
 @media (max-width: 768px) {
+  .pricing-table thead th,
+  .pricing-table tbody td {
+    padding: 13px 8px;
+    font-size: 0.86rem;
+  }
+
   .lv-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lv-cell {
+    border-bottom: 1px solid #dcd2c0;
+  }
+
+  .lv-cell:nth-child(odd) {
+    border-right: 1px solid #dcd2c0;
+  }
+
+  .lv-cell:nth-child(even) {
+    border-right: none;
+  }
+
+  .lv-cell:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-right: none;
   }
 }
