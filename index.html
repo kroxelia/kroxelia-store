@@ -29,24 +29,7 @@
   </section>
 
   <main class="container">
-    <div class="filters">
-      <input type="text" id="searchInput" placeholder="Buscar por nombre, marca o SKU..." />
-      <select id="brandFilter"><option value="">Todas las marcas</option></select>
-      <select id="sortFilter">
-        <option value="new">Más recientes</option>
-        <option value="featured">Destacados</option>
-        <option value="promo">Promociones</option>
-        <option value="price_asc">Precio: menor a mayor</option>
-        <option value="price_desc">Precio: mayor a menor</option>
-      </select>
-    </div>
-
-    <div class="pills" id="categoryPills"></div>
-    <div class="grid" id="productGrid"></div>
-    <p id="emptyMsg" class="hidden" style="text-align:center;color:var(--muted);padding:40px 0;">
-      No hay productos disponibles con este filtro.
-    </p>
-  <section id="escalas-precios" class="container pricing-tiers-section">
+    <section id="escalas-precios" class="container pricing-tiers-section">
   <div class="pricing-card">
     <div class="pricing-header">
       <h2>Fragancias Multimarcas</h2>
@@ -72,7 +55,24 @@
     </div>
     <div class="lv-grid" id="lvTiersGrid"></div>
   </div>
-</section></main>
+</section><div class="filters">
+      <input type="text" id="searchInput" placeholder="Buscar por nombre, marca o SKU..." />
+      <select id="brandFilter"><option value="">Todas las marcas</option></select>
+      <select id="sortFilter">
+        <option value="new">Más recientes</option>
+        <option value="featured">Destacados</option>
+        <option value="promo">Promociones</option>
+        <option value="price_asc">Precio: menor a mayor</option>
+        <option value="price_desc">Precio: mayor a menor</option>
+      </select>
+    </div>
+
+    <div class="pills" id="categoryPills"></div>
+    <div class="grid" id="productGrid"></div>
+    <p id="emptyMsg" class="hidden" style="text-align:center;color:var(--muted);padding:40px 0;">
+      No hay productos disponibles con este filtro.
+    </p>
+  </main>
 
   <footer>
     <div class="footer-inner">
@@ -374,5 +374,55 @@
       </div>
     `).join("");
   }
-</script></body>
+</script>
+// Escalas numéricas para cálculo automático del carrito
+function getMultimarcaUnitPrice(qty) {
+  if (qty >= 100) return 26;
+  if (qty >= 50) return 30;
+  if (qty >= 25) return 35;
+  if (qty >= 10) return 45;
+  if (qty >= 5) return 50;
+  return 80; // 1 - 4
+}
+
+function getLvUnitPrice(qty) {
+  if (qty >= 50) return 45;
+  if (qty >= 25) return 50;
+  if (qty >= 10) return 55;
+  if (qty >= 5) return 60;
+  return 90; // 1 - 4
+}
+
+function isLouisVuitton(item) {
+  const text = `${item.category || ""} ${item.brand || ""} ${item.name || ""}`.toLowerCase();
+  return text.includes("louis vuitton") || text.includes("luis vuitton") || text.includes("lv ");
+}
+
+// Recibe el arreglo del carrito (ej: [{ name, category, brand, qty }])
+function calculateWholesaleCart(cartItems) {
+  let multiQty = 0;
+  let lvQty = 0;
+
+  cartItems.forEach((item) => {
+    const q = Number(item.qty || item.quantity || 1);
+    if (isLouisVuitton(item)) lvQty += q;
+    else multiQty += q;
+  });
+
+  const multiUnit = multiQty > 0 ? getMultimarcaUnitPrice(multiQty) : 0;
+  const lvUnit = lvQty > 0 ? getLvUnitPrice(lvQty) : 0;
+
+  const multiTotal = multiQty * multiUnit;
+  const lvTotal = lvQty * lvUnit;
+
+  return {
+    multiQty,
+    multiUnit,
+    multiTotal,
+    lvQty,
+    lvUnit,
+    lvTotal,
+    grandTotal: multiTotal + lvTotal
+  };
+}</body>
 </html>
