@@ -397,54 +397,5 @@
     `).join("");
   }
 </script>
-// Escalas numéricas para cálculo automático del carrito
-function getMultimarcaUnitPrice(qty) {
-  if (qty >= 100) return 26;
-  if (qty >= 50) return 30;
-  if (qty >= 25) return 35;
-  if (qty >= 10) return 45;
-  if (qty >= 5) return 50;
-  return 80; // 1 - 4
-}
-
-function getLvUnitPrice(qty) {
-  if (qty >= 50) return 45;
-  if (qty >= 25) return 50;
-  if (qty >= 10) return 55;
-  if (qty >= 5) return 60;
-  return 90; // 1 - 4
-}
-
-function isLouisVuitton(item) {
-  const text = `${item.category || ""} ${item.brand || ""} ${item.name || ""}`.toLowerCase();
-  return text.includes("louis vuitton") || text.includes("luis vuitton") || text.includes("lv ");
-}
-
-// Recibe el arreglo del carrito (ej: [{ name, category, brand, qty }])
-function calculateWholesaleCart(cartItems) {
-  let multiQty = 0;
-  let lvQty = 0;
-
-  cartItems.forEach((item) => {
-    const q = Number(item.qty || item.quantity || 1);
-    if (isLouisVuitton(item)) lvQty += q;
-    else multiQty += q;
-  });
-
-  const multiUnit = multiQty > 0 ? getMultimarcaUnitPrice(multiQty) : 0;
-  const lvUnit = lvQty > 0 ? getLvUnitPrice(lvQty) : 0;
-
-  const multiTotal = multiQty * multiUnit;
-  const lvTotal = lvQty * lvUnit;
-
-  return {
-    multiQty,
-    multiUnit,
-    multiTotal,
-    lvQty,
-    lvUnit,
-    lvTotal,
-    grandTotal: multiTotal + lvTotal
-  };
 }</body>
 </html>
