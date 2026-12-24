@@ -336,5 +336,43 @@
 
     init();
   </script>
-</body>
+<script>
+  const MULTIMARCA_TIERS = [
+    { range: "1 - 4", price: "$80.00", gain: "PRECIO MENUDEO", isGold: false },
+    { range: "5 - 9", price: "$50.00", gain: "+$30.00", isGold: true },
+    { range: "10 - 24", price: "$45.00", gain: "+$35.00", isGold: true },
+    { range: "25 - 50", price: "$35.00", gain: "+$45.00", isGold: true },
+    { range: "50 - 99", price: "$30.00", gain: "+$50.00", isGold: true },
+    { range: "100 O MÁS", price: "$26.00", gain: "+$54.00", isGold: true }
+  ];
+
+  const LV_TIERS = [
+    { range: "1 - 4", price: "$90" },
+    { range: "5 - 9", price: "$60" },
+    { range: "10 - 24", price: "$55" },
+    { range: "25 - 49", price: "$50" },
+    { range: "50 O MÁS", price: "$45" }
+  ];
+
+  const multiBody = document.getElementById("multimarcaTiersBody");
+  if (multiBody) {
+    multiBody.innerHTML = MULTIMARCA_TIERS.map(t => `
+      <tr>
+        <td>${t.range}</td>
+        <td><strong>${t.price}</strong></td>
+        <td class="${t.isGold ? "gain-gold" : ""}">${t.gain}</td>
+      </tr>
+    `).join("");
+  }
+
+  const lvGrid = document.getElementById("lvTiersGrid");
+  if (lvGrid) {
+    lvGrid.innerHTML = LV_TIERS.map(t => `
+      <div class="lv-cell">
+        <div class="lv-range">${t.range}</div>
+        <div class="lv-price">${t.price}</div>
+      </div>
+    `).join("");
+  }
+</script></body>
 </html>
