@@ -124,19 +124,26 @@
 
     const money = n => "$" + Number(n || 0).toFixed(2);
 
-    function getUnitPrice(product, totalEligibleQty) {
-      const colTier = tiers
-        .filter(t => t.scope === "collection" && t.target_value && t.target_value.toLowerCase() === (product.collection || "").toLowerCase())
-        .find(t => totalEligibleQty >= t.min_qty && (t.max_qty === null || totalEligibleQty <= t.max_qty));
-      if (colTier) return Number(colTier.unit_price);
+   function getUnitPrice(product, totalEligibleQty) {
+  const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
+  const isLv = text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+  const qty = Number(totalEligibleQty || 0);
 
-      const brandTier = tiers
-        .filter(t => t.scope === "brand" && t.target_value && t.target_value.toLowerCase() === (product.brand || "").toLowerCase())
-        .find(t => totalEligibleQty >= t.min_qty && (t.max_qty === null || totalEligibleQty <= t.max_qty));
-      if (brandTier) return Number(brandTier.unit_price);
+  if (isLv) {
+    if (qty >= 50) return 45;
+    if (qty >= 25) return 50;
+    if (qty >= 10) return 55;
+    if (qty >= 5) return 60;
+    return 90;
+  }
 
-      return Number(product.price_retail);
-    }
+  if (qty >= 100) return 26;
+  if (qty >= 50) return 30;
+  if (qty >= 25) return 35;
+  if (qty >= 10) return 45;
+  if (qty >= 5) return 50;
+  return 80;
+}
 
     function stockBadge(stock) {
       if (stock <= 0) return `<span class="badge badge-out">Agotado</span>`;
