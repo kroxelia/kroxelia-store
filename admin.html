@@ -69,6 +69,32 @@
           </div>
           <div class="field"><label>Descripción</label><textarea id="pfDesc" rows="2"></textarea></div>
           <div class="field">
+  <label for="prodGender">Dirigido a</label>
+  <select id="prodGender" name="gender">
+    <option value="">Seleccionar...</option>
+    <option value="Hombre">Hombre</option>
+    <option value="Mujer">Mujer</option>
+    <option value="Unisex">Unisex</option>
+  </select>
+</div>
+
+<div class="field">
+  <label for="prodConcentration">Tipo de perfume</label>
+  <select id="prodConcentration" name="concentration">
+    <option value="">Seleccionar...</option>
+    <option value="Parfum">Parfum</option>
+    <option value="EDP">Eau de Parfum (EDP)</option>
+    <option value="EDT">Eau de Toilette (EDT)</option>
+    <option value="EDC">Eau de Cologne (EDC)</option>
+    <option value="Extracto">Extracto</option>
+  </select>
+</div>
+
+<div class="field">
+  <label for="prodVolume">Capacidad (ml)</label>
+  <input id="prodVolume" name="volume_ml" type="number" min="1" step="1" placeholder="Ej. 100" />
+</div>
+          <div class="field">
             <label>Fotografía principal (se optimiza automáticamente a WebP)</label>
             <input type="file" id="pfImageFile" accept="image/*" />
             <img id="pfPreview" style="max-width:120px;margin-top:8px;border-radius:4px;" class="hidden" />
@@ -244,7 +270,7 @@
     function openProductForm() {
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
-      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc"].forEach(id => document.getElementById(id).value = "");
+      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume"].forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfPreview").classList.add("hidden");
       document.getElementById("productFormBox").classList.remove("hidden");
     }
@@ -264,6 +290,9 @@
       document.getElementById("pfCost").value = p.cost_unit;
       document.getElementById("pfStock").value = p.stock;
       document.getElementById("pfDesc").value = p.description || "";
+      document.getElementById("prodGender").value = p.gender || "";
+document.getElementById("prodConcentration").value = p.concentration || p.type || "";
+document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
       if (p.primary_image_url) {
         const img = document.getElementById("pfPreview");
         img.src = p.primary_image_url;
@@ -293,7 +322,10 @@
         price_retail: Number(document.getElementById("pfPrice").value || 0),
         cost_unit: Number(document.getElementById("pfCost").value || 0),
         stock: parseInt(document.getElementById("pfStock").value || "0", 10),
-        description: document.getElementById("pfDesc").value.trim()
+        document.getElementById("pfDesc").value.trim(),
+gender: document.getElementById("prodGender").value || null,
+concentration: document.getElementById("prodConcentration").value || null,
+volume_ml: Number(document.getElementById("prodVolume").value) || null
       };
 
       const file = document.getElementById("pfImageFile").files[0];
