@@ -322,7 +322,7 @@ document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
         price_retail: Number(document.getElementById("pfPrice").value || 0),
         cost_unit: Number(document.getElementById("pfCost").value || 0),
         stock: parseInt(document.getElementById("pfStock").value || "0", 10),
-        document.getElementById("pfDesc").value.trim(),
+        description: document.getElementById("pfDesc").value.trim(),
 gender: document.getElementById("prodGender").value || null,
 concentration: document.getElementById("prodConcentration").value || null,
 volume_ml: Number(document.getElementById("prodVolume").value) || null
