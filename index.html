@@ -394,7 +394,7 @@ document.getElementById("shippingBanner").textContent = freeMin > 0
 document.getElementById("footerAbout").textContent = settings.about_text || "";
 document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} ${settings.delivery_time || ""}`.trim();
 const phonePart = settings.phone ? ` · ${settings.phone}` : "";
-document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
+document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`; 
       document.getElementById("btnWaTop").href = `https://wa.me/${wa}`;
 
       renderCategories();
