@@ -233,3 +233,277 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
 
 /* ===== Tablas de Escalas - KROXELIA ===== */
 .pricing-tiers-section {
+  display: grid;
+  gap: 32px;
+  max-width: 960px;
+  margin: 44px auto 56px;
+  font-family: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, sans-serif);
+  color: var(--text, #1c1915);
+  -webkit-font-smoothing: antialiased;
+}
+
+.pricing-card {
+  background: var(--surface, #faf7f0);
+  border: 1px solid #d5cbb8;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(28, 25, 21, 0.04);
+}
+
+.pricing-header {
+  text-align: center;
+  padding: 20px 24px;
+  background: #f1eadc;
+  border-bottom: 1px solid #c3a86b;
+}
+
+.pricing-header h2 {
+  margin: 0;
+  font-family: var(--font-serif, "Cormorant Garamond", Georgia, serif);
+  font-size: clamp(1.5rem, 2.4vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.pricing-note {
+  max-width: 620px;
+  margin: 8px auto 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #5b5449;
+}
+
+.pricing-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-table thead th {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #675f53;
+  padding: 15px 16px;
+  background: #f7f3ea;
+  border-bottom: 1px solid #dcd2c0;
+  vertical-align: middle;
+  text-align: center;
+  width: 33.333%;
+}
+
+.pricing-table tbody td {
+  padding: 16px 16px;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  border-bottom: 1px solid #ebe4d6;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.pricing-table tbody tr:nth-child(even) td {
+  background: rgba(241, 234, 220, 0.35);
+}
+
+.pricing-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.pricing-table tbody td:nth-child(2) {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.gain-gold {
+  color: #8f6e2d;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Colección Louis Vuitton: 5 columnas uniformes */
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-cell {
+  display: grid;
+  grid-template-rows: 56px 64px;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  border-right: 1px solid #dcd2c0;
+}
+
+.lv-cell:last-child {
+  border-right: none;
+}
+
+.lv-range {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 0.98rem;
+  font-weight: 500;
+  background: #f7f3ea;
+  border-bottom: 1px solid #e6dfd1;
+}
+
+.lv-price {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: #1c1915;
+}
+
+@media (max-width: 768px) {
+  .pricing-table thead th,
+  .pricing-table tbody td {
+    padding: 13px 8px;
+    font-size: 0.86rem;
+    text-align: center;
+  }
+
+  .lv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lv-cell {
+    border-bottom: 1px solid #dcd2c0;
+  }
+
+  .lv-cell:nth-child(odd) {
+    border-right: 1px solid #dcd2c0;
+  }
+
+  .lv-cell:nth-child(even) {
+    border-right: none;
+  }
+
+  .lv-cell:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-right: none;
+  }
+}
+
+.product-card {
+  background: var(--surface, #faf7f2);
+  border: 1px solid var(--border, #d8d0c0);
+  display: flex;
+  flex-direction: column;
+}
+
+.product-card__media {
+  background: linear-gradient(180deg, #8b8b8b 0%, #c8c8c8 100%);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+}
+
+.product-card__media img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.product-card__body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.product-card__brand {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted, #6e675f);
+}
+
+.product-card__sku {
+  font-size: 1.05rem;
+  color: var(--text, #1c1915);
+}
+
+.product-card__title {
+  font-size: 1.15rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--text, #1c1915);
+}
+
+.product-card__gender {
+  align-self: flex-start;
+  background: #dce5f2;
+  color: #1c2430;
+  border: 1px solid #b6c4d8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+}
+
+.product-card__meta {
+  font-size: 0.9rem;
+  color: var(--muted, #5c564f);
+  line-height: 1.45;
+}
+
+.product-card__actions {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.btn-add-card {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--text, #1c1915);
+  color: #fff;
+  border: 1px solid var(--text, #1c1915);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qty-stepper {
+  width: 100%;
+  height: 46px;
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  border: 1.5px solid var(--text, #1c1915);
+  background: #fff;
+}
+
+.qty-stepper button {
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--text, #1c1915);
+  cursor: pointer;
+}
+
+.qty-stepper span {
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text, #1c1915);
+}
