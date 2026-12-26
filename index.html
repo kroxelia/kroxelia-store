@@ -30,32 +30,34 @@
 
   <main class="container">
     <section id="escalas-precios" class="container pricing-tiers-section">
-  <div class="pricing-card">
-    <div class="pricing-header">
-      <h2>Fragancias Multimarcas</h2>
-    </div>
-    <table class="pricing-table">
-      <thead>
-        <tr>
-          <th>Cantidad</th>
-          <th>Precio por pieza</th>
-          <th>Ganancia estimada</th>
-        </tr>
-      </thead>
-      <tbody id="multimarcaTiersBody"></tbody>
-    </table>
-  </div>
+      <div class="pricing-card">
+        <div class="pricing-header">
+          <h2>Fragancias Multimarcas</h2>
+        </div>
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th>Cantidad</th>
+              <th>Precio por pieza</th>
+              <th>Ganancia estimada</th>
+            </tr>
+          </thead>
+          <tbody id="multimarcaTiersBody"></tbody>
+        </table>
+      </div>
 
-  <div class="pricing-card pricing-card--lv">
-    <div class="pricing-header">
-      <h2>Colección Louis Vuitton</h2>
-      <p class="pricing-note">
-        La colección LOUIS VUITTON cuenta con su propia escala de precios, independiente de la tabla general.
-      </p>
-    </div>
-    <div class="lv-grid" id="lvTiersGrid"></div>
-  </div>
-</section><div class="filters">
+      <div class="pricing-card pricing-card--lv">
+        <div class="pricing-header">
+          <h2>Colección Louis Vuitton</h2>
+          <p class="pricing-note">
+            La colección LOUIS VUITTON cuenta con su propia escala de precios, independiente de la tabla general.
+          </p>
+        </div>
+        <div class="lv-grid" id="lvTiersGrid"></div>
+      </div>
+    </section>
+
+    <div class="filters">
       <input type="text" id="searchInput" placeholder="Buscar por nombre, marca o SKU..." />
       <select id="brandFilter"><option value="">Todas las marcas</option></select>
       <select id="sortFilter">
@@ -123,66 +125,69 @@
     let cart = JSON.parse(localStorage.getItem("kroxelia_cart") || "[]");
 
     const money = n => "$" + Number(n || 0).toFixed(2);
-function getCartQty(productId) {
-  const found = cart.find((item) => item.product_id === productId);
-  return found ? Number(found.qty || 0) : 0;
-}
 
-function renderCardAction(productId, stock) {
-  const qty = getCartQty(productId);
-  if (Number(stock ?? 0) <= 0) {
-    return `<button class="btn-add-card" disabled>Agotado</button>`;
-  }
-  if (qty <= 0) {
-    return `<button class="btn-add-card" onclick="setProductQty('${productId}', 1)">Agregar</button>`;
-  }
-  return `
-    <div class="qty-stepper" aria-label="Cantidad en carrito">
-      <button type="button" onclick="setProductQty('${productId}', ${qty - 1})" aria-label="Restar">−</button>
-      <span>${qty}</span>
-      <button type="button" onclick="setProductQty('${productId}', ${qty + 1})" aria-label="Sumar">+</button>
-    </div>
-  `;
-}
+    function getCartQty(productId) {
+      const found = cart.find((item) => item.product_id === productId);
+      return found ? Number(found.qty || 0) : 0;
+    }
 
-function setProductQty(productId, nextQty) {
-  const prod = products.find((x) => x.id === productId);
-  const maxStock = Number(prod?.stock ?? 999);
-  const clamped = Math.max(0, Math.min(nextQty, maxStock));
+    function renderCardAction(productId, stock) {
+      const qty = getCartQty(productId);
+      if (Number(stock ?? 0) <= 0) {
+        return `<button class="btn-add-card" disabled>Agotado</button>`;
+      }
+      if (qty <= 0) {
+        return `<button class="btn-add-card" onclick="setProductQty('${productId}', 1)">Agregar</button>`;
+      }
+      return `
+        <div class="qty-stepper" aria-label="Cantidad en carrito">
+          <button type="button" onclick="setProductQty('${productId}', ${qty - 1})" aria-label="Restar">−</button>
+          <span>${qty}</span>
+          <button type="button" onclick="setProductQty('${productId}', ${qty + 1})" aria-label="Sumar">+</button>
+        </div>
+      `;
+    }
 
-  const idx = cart.findIndex((item) => item.product_id === productId);
-  if (clamped === 0) {
-    if (idx !== -1) cart.splice(idx, 1);
-  } else if (idx === -1) {
-    cart.push({ product_id: productId, qty: clamped });
-  } else {
-    cart[idx].qty = clamped;
-    if (typeof saveCart === "function") saveCart();
-if (typeof updateCartBadge === "function") updateCartBadge();
-if (typeof renderProducts === "function") renderProducts();
-if (typeof renderCart === "function") renderCart();
-  }
+    function setProductQty(productId, nextQty) {
+      const prod = products.find((x) => x.id === productId);
+      const maxStock = Number(prod?.stock ?? 999);
+      const clamped = Math.max(0, Math.min(nextQty, maxStock));
 
-   function getUnitPrice(product, totalEligibleQty) {
-  const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
-  const isLv = text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
-  const qty = Number(totalEligibleQty || 0);
+      const idx = cart.findIndex((item) => item.product_id === productId);
+      if (clamped === 0) {
+        if (idx !== -1) cart.splice(idx, 1);
+      } else if (idx === -1) {
+        cart.push({ product_id: productId, qty: clamped });
+      } else {
+        cart[idx].qty = clamped;
+      }
 
-  if (isLv) {
-    if (qty >= 50) return 45;
-    if (qty >= 25) return 50;
-    if (qty >= 10) return 55;
-    if (qty >= 5) return 60;
-    return 90;
-  }
+      saveCart();
+      updateCartBadge();
+      renderProducts();
+      renderCart();
+    }
 
-  if (qty >= 100) return 26;
-  if (qty >= 50) return 30;
-  if (qty >= 25) return 35;
-  if (qty >= 10) return 45;
-  if (qty >= 5) return 50;
-  return 80;
-}
+    function getUnitPrice(product, totalEligibleQty) {
+      const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
+      const isLv = text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+      const qty = Number(totalEligibleQty || 0);
+
+      if (isLv) {
+        if (qty >= 50) return 45;
+        if (qty >= 25) return 50;
+        if (qty >= 10) return 55;
+        if (qty >= 5) return 60;
+        return 90;
+      }
+
+      if (qty >= 100) return 26;
+      if (qty >= 50) return 30;
+      if (qty >= 25) return 35;
+      if (qty >= 10) return 45;
+      if (qty >= 5) return 50;
+      return 80;
+    }
 
     function stockBadge(stock) {
       if (stock <= 0) return `<span class="badge badge-out">Agotado</span>`;
@@ -192,7 +197,6 @@ if (typeof renderCart === "function") renderCart();
     }
 
     function renderCategories() {
-      // Solo categorías activas con al menos 1 producto visible
       const validIds = new Set(products.map(p => p.category_id));
       const visibleCats = categories.filter(c => c.is_active && validIds.has(c.id));
       const pills = document.getElementById("categoryPills");
@@ -222,12 +226,12 @@ if (typeof renderCart === "function") renderCart();
         if (brand && p.brand !== brand) return false;
         if (sort === "featured" && !p.is_featured) return false;
         if (sort === "promo" && !p.is_promo) return false;
-        if (q && !(p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))) return false;
+        if (q && !((p.name || "").toLowerCase().includes(q) || (p.brand || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q))) return false;
         return true;
       });
 
-      if (sort === "price_asc") list.sort((a,b) => a.price_retail - b.price_retail);
-      if (sort === "price_desc") list.sort((a,b) => b.price_retail - a.price_retail);
+      if (sort === "price_asc") list.sort((a,b) => (a.price_retail || 0) - (b.price_retail || 0));
+      if (sort === "price_desc") list.sort((a,b) => (b.price_retail || 0) - (a.price_retail || 0));
 
       const grid = document.getElementById("productGrid");
       const empty = document.getElementById("emptyMsg");
@@ -238,39 +242,35 @@ if (typeof renderCart === "function") renderCart();
       }
       empty.classList.add("hidden");
 
-grid.innerHTML = list.map(p => {
-  const genderLabel = p.gender || p.audience || p.segment || "";
-  const perfumeType = p.concentration || p.type || "Parfum";
-  const volumeLabel = p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml");
-  const imgSrc = p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA";
+      grid.innerHTML = list.map(p => {
+        const genderLabel = p.gender || p.audience || p.segment || "";
+        const perfumeType = p.concentration || p.type || "Parfum";
+        const volumeLabel = p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml");
+        const imgSrc = p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA";
 
-  return `
-    <article class="product-card">
-      <div class="product-card__media">
-        ${stockBadge(p.stock)}
-        <img src="${imgSrc}" alt="${p.name || ""}" />
-      </div>
-      <div class="product-card__body">
-        <div class="product-card__brand">${p.brand || ""}</div>
-        <div class="product-card__sku">${p.sku || ""}</div>
-        <div class="product-card__title">${p.name || ""}</div>
-        ${genderLabel ? `<span class="product-card__gender">${genderLabel}</span>` : ""}
-        <div class="product-card__meta">
-          <div>Tipo: ${perfumeType}</div>
-          <div>Capacidad: ${volumeLabel}</div>
-        </div>
-        <div class="product-card__actions">
-          ${renderCardAction(p.id, Number(p.stock ?? 1))}
-        </div>
-      </div>
-    </article>
-  `;
-}).join("");
-
-  if (typeof saveCart === "function") saveCart();
-  renderProducts();
-  renderCart();
-}
+        return `
+          <article class="product-card">
+            <div class="product-card__media">
+              ${stockBadge(p.stock)}
+              <img src="${imgSrc}" alt="${p.name || ""}" />
+            </div>
+            <div class="product-card__body">
+              <div class="product-card__brand">${p.brand || ""}</div>
+              <div class="product-card__sku">${p.sku || ""}</div>
+              <div class="product-card__title">${p.name || ""}</div>
+              ${genderLabel ? `<span class="product-card__gender">${genderLabel}</span>` : ""}
+              <div class="product-card__meta">
+                <div>Tipo: ${perfumeType}</div>
+                <div>Capacidad: ${volumeLabel}</div>
+              </div>
+              <div class="product-card__actions">
+                ${renderCardAction(p.id, Number(p.stock ?? 1))}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
 
     function addToCart(productId) {
       const p = products.find(x => x.id === productId);
@@ -299,28 +299,28 @@ grid.innerHTML = list.map(p => {
         return;
       }
       const isLvProduct = (prod) => {
-    const text = `${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
-    return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
-  };
+        const text = `${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
+        return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+      };
 
-  const lvQty = cart.reduce((sum, item) => {
-    const prod = products.find((x) => x.id === item.product_id);
-    return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
-  }, 0);
+      const lvQty = cart.reduce((sum, item) => {
+        const prod = products.find((x) => x.id === item.product_id);
+        return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
+      }, 0);
 
-  const multiQty = cart.reduce((sum, item) => {
-    const prod = products.find((x) => x.id === item.product_id);
-    return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
-  }, 0);
+      const multiQty = cart.reduce((sum, item) => {
+        const prod = products.find((x) => x.id === item.product_id);
+        return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
+      }, 0);
 
-  let total = 0;
-  box.innerHTML = cart.map((item, idx) => {
-    const p = products.find((x) => x.id === item.product_id);
-    if (!p) return "";
-    const groupQty = isLvProduct(p) ? lvQty : multiQty;
-    const price = getUnitPrice(p, groupQty);
-    const line = price * item.qty;
-    total += line;
+      let total = 0;
+      box.innerHTML = cart.map((item, idx) => {
+        const p = products.find((x) => x.id === item.product_id);
+        if (!p) return "";
+        const groupQty = isLvProduct(p) ? lvQty : multiQty;
+        const price = getUnitPrice(p, groupQty);
+        const line = price * item.qty;
+        total += line;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:8px 0;gap:10px;">
             <div>
@@ -388,13 +388,14 @@ grid.innerHTML = list.map(p => {
       document.getElementById("heroTitle").textContent = settings.store_name || "KROXELIA";
       document.getElementById("aboutText").textContent = settings.about_text || "";
       const freeMin = Number(settings.free_shipping_min || 0);
-document.getElementById("shippingBanner").textContent = freeMin > 0
-  ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(freeMin)}`
-  : (settings.shipping_policy || "");
-document.getElementById("footerAbout").textContent = settings.about_text || "";
-document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} ${settings.delivery_time || ""}`.trim();
-const phonePart = settings.phone ? ` · ${settings.phone}` : "";
-document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`; 
+      document.getElementById("shippingBanner").textContent = freeMin > 0
+        ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(freeMin)}`
+        : (settings.shipping_policy || "");
+      document.getElementById("footerAbout").textContent = settings.about_text || "";
+      document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} ${settings.delivery_time || ""}`.trim();
+      const phonePart = settings.phone ? ` · ${settings.phone}` : "";
+      document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
+      const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
       document.getElementById("btnWaTop").href = `https://wa.me/${wa}`;
 
       renderCategories();
@@ -412,44 +413,44 @@ document.getElementById("footerContact").textContent = `${settings.email || ""}$
 
     init();
   </script>
-<script>
-  const MULTIMARCA_TIERS = [
-    { range: "1 - 4", price: "$80.00", gain: "PRECIO MENUDEO", isGold: false },
-    { range: "5 - 9", price: "$50.00", gain: "+$30.00", isGold: true },
-    { range: "10 - 24", price: "$45.00", gain: "+$35.00", isGold: true },
-    { range: "25 - 49", price: "$35.00", gain: "+$45.00", isGold: true },
-    { range: "50 - 99", price: "$30.00", gain: "+$50.00", isGold: true },
-    { range: "100 O MÁS", price: "$26.00", gain: "+$54.00", isGold: true }
-  ];
+  <script>
+    const MULTIMARCA_TIERS = [
+      { range: "1 - 4", price: "$80.00", gain: "PRECIO MENUDEO", isGold: false },
+      { range: "5 - 9", price: "$50.00", gain: "+$30.00", isGold: true },
+      { range: "10 - 24", price: "$45.00", gain: "+$35.00", isGold: true },
+      { range: "25 - 49", price: "$35.00", gain: "+$45.00", isGold: true },
+      { range: "50 - 99", price: "$30.00", gain: "+$50.00", isGold: true },
+      { range: "100 O MÁS", price: "$26.00", gain: "+$54.00", isGold: true }
+    ];
 
-  const LV_TIERS = [
-    { range: "1 - 4", price: "$90.00" },
-    { range: "5 - 9", price: "$60.00" },
-    { range: "10 - 24", price: "$55.00" },
-    { range: "25 - 49", price: "$50.00" },
-    { range: "50 O MÁS", price: "$45.00" }
-  ];
+    const LV_TIERS = [
+      { range: "1 - 4", price: "$90.00" },
+      { range: "5 - 9", price: "$60.00" },
+      { range: "10 - 24", price: "$55.00" },
+      { range: "25 - 49", price: "$50.00" },
+      { range: "50 O MÁS", price: "$45.00" }
+    ];
 
-  const multiBody = document.getElementById("multimarcaTiersBody");
-  if (multiBody) {
-    multiBody.innerHTML = MULTIMARCA_TIERS.map(t => `
-      <tr>
-        <td>${t.range}</td>
-        <td><strong>${t.price}</strong></td>
-        <td class="${t.isGold ? "gain-gold" : ""}">${t.gain}</td>
-      </tr>
-    `).join("");
-  }
+    const multiBody = document.getElementById("multimarcaTiersBody");
+    if (multiBody) {
+      multiBody.innerHTML = MULTIMARCA_TIERS.map(t => `
+        <tr>
+          <td>${t.range}</td>
+          <td><strong>${t.price}</strong></td>
+          <td class="${t.isGold ? "gain-gold" : ""}">${t.gain}</td>
+        </tr>
+      `).join("");
+    }
 
-  const lvGrid = document.getElementById("lvTiersGrid");
-  if (lvGrid) {
-    lvGrid.innerHTML = LV_TIERS.map(t => `
-      <div class="lv-cell">
-        <div class="lv-range">${t.range}</div>
-        <div class="lv-price">${t.price}</div>
-      </div>
-    `).join("");
-  }
-</script>
+    const lvGrid = document.getElementById("lvTiersGrid");
+    if (lvGrid) {
+      lvGrid.innerHTML = LV_TIERS.map(t => `
+        <div class="lv-cell">
+          <div class="lv-range">${t.range}</div>
+          <div class="lv-price">${t.price}</div>
+        </div>
+      `).join("");
+    }
+  </script>
 </body>
 </html>
