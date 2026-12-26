@@ -387,13 +387,14 @@ grid.innerHTML = list.map(p => {
       document.getElementById("storeName").textContent = settings.store_name || "KROXELIA";
       document.getElementById("heroTitle").textContent = settings.store_name || "KROXELIA";
       document.getElementById("aboutText").textContent = settings.about_text || "";
-      document.getElementById("shippingBanner").textContent = settings.free_shipping_min
-        ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(settings.free_shipping_min)}`
-        : (settings.shipping_policy || "");
-      document.getElementById("footerAbout").textContent = settings.about_text || "";
-      document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} (${settings.delivery_time || ""})`;
-      document.getElementById("footerContact").textContent = `${settings.email || ""} ${settings.phone ? "· " + settings.phone : ""}`;
-      const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
+      const freeMin = Number(settings.free_shipping_min || 0);
+document.getElementById("shippingBanner").textContent = freeMin > 0
+  ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(freeMin)}`
+  : (settings.shipping_policy || "");
+document.getElementById("footerAbout").textContent = settings.about_text || "";
+document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} ${settings.delivery_time || ""}`.trim();
+const phonePart = settings.phone ? ` · ${settings.phone}` : "";
+document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
       document.getElementById("btnWaTop").href = `https://wa.me/${wa}`;
 
       renderCategories();
