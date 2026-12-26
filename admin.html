@@ -179,16 +179,98 @@
     const money = n => "$" + Number(n || 0).toFixed(2);
     const SKU_PAD = 4;
 
-    let allProducts = [], allCategories = [], allSales = [], settings = {};
+    // Excepciones manuales opcionales (clave en MAYÚSCULAS sin espacios raros)
+    const BRAND_PREFIX_OVERRIDES = {
+      // "CAROLINAHERRERA": "CH",
+      // "CARTIER": "CRT"
+    };
 
-    function getBrandPrefix(brandName) {
-      const clean = (brandName || "")
+    let allProducts = [], allCategories = [], allSales = [], settings = {};
+    let brandPrefixMap = new Map();
+    let brandSkuTimer;
+
+    function normalizeBrandKey(brandName) {
+      return (brandName || "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-zA-Z0-9]/g, "")
         .toUpperCase();
-      if (!clean) return "GEN";
-      return clean.slice(0, 3).padEnd(3, "X");
+    }
+
+    function buildBrandPrefixMap(products) {
+      const map = new Map();
+      const usedPrefixes = new Set();
+
+      const sorted = [...(products || [])].sort((a, b) =>
+        String(a.created_at || "").localeCompare(String(b.created_at || ""))
+      );
+
+      // 1) Conservar prefijos ya usados en SKUs existentes por marca
+      for (const p of sorted) {
+        const key = normalizeBrandKey(p.brand);
+        const sku = (p.sku || "").trim().toUpperCase();
+        const match = sku.match(/^([A-Z0-9]+)-\d+$/);
+        if (key && match && !map.has(key)) {
+          map.set(key, match[1]);
+          usedPrefixes.add(match[1]);
+        }
+      }
+
+      // 2) Asignar prefijos limpios a marcas sin SKU previo
+      for (const p of sorted) {
+        const key = normalizeBrandKey(p.brand);
+        if (key && !map.has(key)) {
+          resolvePrefixForBrand(p.brand, map, usedPrefixes);
+        }
+      }
+
+      brandPrefixMap = map;
+    }
+
+    function resolvePrefixForBrand(brandName, map = brandPrefixMap, usedPrefixes = null) {
+      const key = normalizeBrandKey(brandName);
+      if (!key) return "GEN";
+
+      if (map.has(key)) return map.get(key);
+
+      const used = usedPrefixes || new Set(map.values());
+
+      if (BRAND_PREFIX_OVERRIDES[key]) {
+        const forced = normalizeBrandKey(BRAND_PREFIX_OVERRIDES[key]);
+        if (forced && !used.has(forced)) {
+          map.set(key, forced);
+          used.add(forced);
+          return forced;
+        }
+      }
+
+      const consonants = key.replace(/[AEIOU]/g, "");
+      const candidates = [
+        key.slice(0, 3).padEnd(3, "X"),
+        key.slice(0, 4).padEnd(4, "X"),
+        consonants.slice(0, 3).padEnd(3, "X"),
+        consonants.slice(0, 4).padEnd(4, "X")
+      ];
+
+      const base3 = key.slice(0, 3).padEnd(3, "X");
+      for (let i = 2; i <= 99; i++) {
+        candidates.push(`${base3.slice(0, 2)}${i}`);
+        candidates.push(`${base3}${i}`);
+      }
+
+      for (const cand of candidates) {
+        if (!used.has(cand)) {
+          map.set(key, cand);
+          used.add(cand);
+          return cand;
+        }
+      }
+
+      return base3;
+    }
+
+    function getBrandPrefix(brandName) {
+      return resolvePrefixForBrand(brandName);
     }
 
     function generateNextSkuForBrand(brandName, reservedSkus = new Set()) {
@@ -221,8 +303,11 @@
     document.getElementById("pfBrand").addEventListener("input", () => {
       const isEditing = Boolean(document.getElementById("pfId").value);
       if (isEditing) return;
-      const brandVal = document.getElementById("pfBrand").value;
-      document.getElementById("pfSku").value = generateNextSkuForBrand(brandVal);
+      clearTimeout(brandSkuTimer);
+      brandSkuTimer = setTimeout(() => {
+        const brandVal = document.getElementById("pfBrand").value;
+        document.getElementById("pfSku").value = generateNextSkuForBrand(brandVal);
+      }, 250);
     });
 
     async function checkSession() {
@@ -263,6 +348,7 @@
         sb.from("store_settings").select("*").eq("id", 1).maybeSingle()
       ]);
       allProducts = prods || [];
+      buildBrandPrefixMap(allProducts);
       allCategories = cats || [];
       allSales = sales || [];
       settings = st || {};
@@ -313,6 +399,7 @@
     }
 
     function openProductForm() {
+      clearTimeout(brandSkuTimer);
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
       ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume"].forEach(id => document.getElementById(id).value = "");
