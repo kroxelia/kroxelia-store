@@ -58,9 +58,9 @@
           <h3 id="pfTitle" style="margin-bottom:10px;">Nuevo producto</h3>
           <input type="hidden" id="pfId" />
           <div class="form-grid">
-            <div class="field"><label>SKU</label><input id="pfSku" placeholder="PERF-001" /></div>
+            <div class="field"><label>SKU (automático por marca)</label><input id="pfSku" placeholder="Escribe la marca..." readonly style="opacity:0.85;cursor:not-allowed;" /></div>
             <div class="field"><label>Nombre</label><input id="pfName" /></div>
-            <div class="field"><label>Marca</label><input id="pfBrand" /></div>
+            <div class="field"><label>Marca</label><input id="pfBrand" placeholder="Ej. Dior, Chanel" /></div>
             <div class="field"><label>Colección (opcional)</label><input id="pfCollection" placeholder="Ej. Louis Vuitton" /></div>
             <div class="field"><label>Categoría</label><select id="pfCategory"></select></div>
             <div class="field"><label>Precio venta</label><input type="number" step="0.01" id="pfPrice" /></div>
@@ -69,31 +69,31 @@
           </div>
           <div class="field"><label>Descripción</label><textarea id="pfDesc" rows="2"></textarea></div>
           <div class="field">
-  <label for="prodGender">Dirigido a</label>
-  <select id="prodGender" name="gender">
-    <option value="">Seleccionar...</option>
-    <option value="Hombre">Hombre</option>
-    <option value="Mujer">Mujer</option>
-    <option value="Unisex">Unisex</option>
-  </select>
-</div>
+            <label for="prodGender">Dirigido a</label>
+            <select id="prodGender" name="gender">
+              <option value="">Seleccionar...</option>
+              <option value="Hombre">Hombre</option>
+              <option value="Mujer">Mujer</option>
+              <option value="Unisex">Unisex</option>
+            </select>
+          </div>
 
-<div class="field">
-  <label for="prodConcentration">Tipo de perfume</label>
-  <select id="prodConcentration" name="concentration">
-    <option value="">Seleccionar...</option>
-    <option value="Parfum">Parfum</option>
-    <option value="EDP">Eau de Parfum (EDP)</option>
-    <option value="EDT">Eau de Toilette (EDT)</option>
-    <option value="EDC">Eau de Cologne (EDC)</option>
-    <option value="Extracto">Extracto</option>
-  </select>
-</div>
+          <div class="field">
+            <label for="prodConcentration">Tipo de perfume</label>
+            <select id="prodConcentration" name="concentration">
+              <option value="">Seleccionar...</option>
+              <option value="Parfum">Parfum</option>
+              <option value="EDP">Eau de Parfum (EDP)</option>
+              <option value="EDT">Eau de Toilette (EDT)</option>
+              <option value="EDC">Eau de Cologne (EDC)</option>
+              <option value="Extracto">Extracto</option>
+            </select>
+          </div>
 
-<div class="field">
-  <label for="prodVolume">Capacidad (ml)</label>
-  <input id="prodVolume" name="volume_ml" type="number" min="1" step="1" placeholder="Ej. 100" />
-</div>
+          <div class="field">
+            <label for="prodVolume">Capacidad (ml)</label>
+            <input id="prodVolume" name="volume_ml" type="number" min="1" step="1" placeholder="Ej. 100" />
+          </div>
           <div class="field">
             <label>Fotografía principal (se optimiza automáticamente a WebP)</label>
             <input type="file" id="pfImageFile" accept="image/*" />
@@ -177,8 +177,53 @@
     const { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } = window.KROXELIA_CONFIG;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const money = n => "$" + Number(n || 0).toFixed(2);
+    const SKU_PAD = 4;
 
     let allProducts = [], allCategories = [], allSales = [], settings = {};
+
+    function getBrandPrefix(brandName) {
+      const clean = (brandName || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9]/g, "")
+        .toUpperCase();
+      if (!clean) return "GEN";
+      return clean.slice(0, 3).padEnd(3, "X");
+    }
+
+    function generateNextSkuForBrand(brandName, reservedSkus = new Set()) {
+      const prefix = getBrandPrefix(brandName);
+      const existing = new Set([
+        ...allProducts.map(p => (p.sku || "").trim().toUpperCase()),
+        ...Array.from(reservedSkus).map(s => String(s).trim().toUpperCase())
+      ]);
+
+      const brandPattern = new RegExp(`^${prefix}-(\\d+)$`);
+      let maxNum = 0;
+
+      for (const sku of existing) {
+        const match = sku.match(brandPattern);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+        }
+      }
+
+      let candidateNum = maxNum + 1;
+      let candidate = `${prefix}-${String(candidateNum).padStart(SKU_PAD, "0")}`;
+      while (existing.has(candidate)) {
+        candidateNum += 1;
+        candidate = `${prefix}-${String(candidateNum).padStart(SKU_PAD, "0")}`;
+      }
+      return candidate;
+    }
+
+    document.getElementById("pfBrand").addEventListener("input", () => {
+      const isEditing = Boolean(document.getElementById("pfId").value);
+      if (isEditing) return;
+      const brandVal = document.getElementById("pfBrand").value;
+      document.getElementById("pfSku").value = generateNextSkuForBrand(brandVal);
+    });
 
     async function checkSession() {
       const { data: { session } } = await sb.auth.getSession();
@@ -271,6 +316,7 @@
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
       ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("pfSku").value = generateNextSkuForBrand("");
       document.getElementById("pfPreview").classList.add("hidden");
       document.getElementById("productFormBox").classList.remove("hidden");
     }
@@ -281,7 +327,7 @@
       openProductForm();
       document.getElementById("pfTitle").textContent = "Editar producto";
       document.getElementById("pfId").value = p.id;
-      document.getElementById("pfSku").value = p.sku;
+      document.getElementById("pfSku").value = p.sku || generateNextSkuForBrand(p.brand);
       document.getElementById("pfName").value = p.name;
       document.getElementById("pfBrand").value = p.brand;
       document.getElementById("pfCollection").value = p.collection || "";
@@ -291,8 +337,8 @@
       document.getElementById("pfStock").value = p.stock;
       document.getElementById("pfDesc").value = p.description || "";
       document.getElementById("prodGender").value = p.gender || "";
-document.getElementById("prodConcentration").value = p.concentration || p.type || "";
-document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
+      document.getElementById("prodConcentration").value = p.concentration || p.type || "";
+      document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
       if (p.primary_image_url) {
         const img = document.getElementById("pfPreview");
         img.src = p.primary_image_url;
@@ -313,19 +359,32 @@ document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
 
     async function saveProduct() {
       const id = document.getElementById("pfId").value;
+      const brandVal = document.getElementById("pfBrand").value.trim();
+      const skuInput = document.getElementById("pfSku");
+      let sku = skuInput.value.trim().toUpperCase();
+
+      if (!id) {
+        const expectedPrefix = getBrandPrefix(brandVal);
+        const exists = allProducts.some(p => (p.sku || "").trim().toUpperCase() === sku);
+        if (!sku || !sku.startsWith(`${expectedPrefix}-`) || exists) {
+          sku = generateNextSkuForBrand(brandVal);
+        }
+        skuInput.value = sku;
+      }
+
       const payload = {
-        sku: document.getElementById("pfSku").value.trim(),
+        sku,
         name: document.getElementById("pfName").value.trim(),
-        brand: document.getElementById("pfBrand").value.trim(),
+        brand: brandVal,
         collection: document.getElementById("pfCollection").value.trim(),
         category_id: document.getElementById("pfCategory").value,
         price_retail: Number(document.getElementById("pfPrice").value || 0),
         cost_unit: Number(document.getElementById("pfCost").value || 0),
         stock: parseInt(document.getElementById("pfStock").value || "0", 10),
         description: document.getElementById("pfDesc").value.trim(),
-gender: document.getElementById("prodGender").value || null,
-concentration: document.getElementById("prodConcentration").value || null,
-volume_ml: Number(document.getElementById("prodVolume").value) || null
+        gender: document.getElementById("prodGender").value || null,
+        concentration: document.getElementById("prodConcentration").value || null,
+        volume_ml: Number(document.getElementById("prodVolume").value) || null
       };
 
       const file = document.getElementById("pfImageFile").files[0];
@@ -338,9 +397,21 @@ volume_ml: Number(document.getElementById("prodVolume").value) || null
         payload.primary_image_url = pub.publicUrl;
       }
 
-      const res = id
-        ? await sb.from("products").update(payload).eq("id", id)
-        : await sb.from("products").insert(payload);
+      let res;
+      if (id) {
+        res = await sb.from("products").update(payload).eq("id", id);
+      } else {
+        const triedSkus = new Set([payload.sku]);
+        res = await sb.from("products").insert(payload);
+        let retries = 0;
+        while (res.error && /duplicate|unique/i.test(res.error.message || "") && retries < 5) {
+          payload.sku = generateNextSkuForBrand(brandVal, triedSkus);
+          triedSkus.add(payload.sku);
+          skuInput.value = payload.sku;
+          res = await sb.from("products").insert(payload);
+          retries += 1;
+        }
+      }
 
       if (res.error) return alert(res.error.message);
       document.getElementById("productFormBox").classList.add("hidden");
