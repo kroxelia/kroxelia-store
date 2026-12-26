@@ -283,3 +283,111 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
     border-right: none;
   }
 }
+.product-card {
+  background: var(--surface, #faf7f2);
+  border: 1px solid var(--border, #d8d0c0);
+  display: flex;
+  flex-direction: column;
+}
+
+.product-card__media {
+  background: linear-gradient(180deg, #8b8b8b 0%, #c8c8c8 100%);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+}
+
+.product-card__media img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.product-card__body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.product-card__brand {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted, #6e675f);
+}
+
+.product-card__sku {
+  font-size: 1.05rem;
+  color: var(--ink, #1c1915);
+}
+
+.product-card__title {
+  font-size: 1.15rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: var(--ink, #1c1915);
+}
+
+.product-card__gender {
+  align-self: flex-start;
+  background: #dce5f2;
+  color: #1c2430;
+  border: 1px solid #b6c4d8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+}
+
+.product-card__meta {
+  font-size: 0.9rem;
+  color: var(--muted, #5c564f);
+  line-height: 1.45;
+}
+
+.product-card__actions {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.btn-add-card {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--ink, #1c1915);
+  color: #fff;
+  border: 1px solid var(--ink, #1c1915);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qty-stepper {
+  width: 100%;
+  height: 46px;
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  border: 1.5px solid var(--ink, #1c1915);
+  background: #fff;
+}
+
+.qty-stepper button {
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--ink, #1c1915);
+  cursor: pointer;
+}
+
+.qty-stepper span {
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink, #1c1915);
+}
