@@ -472,6 +472,12 @@
       window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
+    function cleanShippingText(text) {
+      return (text || "")
+        .replace(/\.?\s*2\s*a\s*5\s*d[ií]as\s*h[aá]biles\.?/gi, "")
+        .trim();
+    }
+
     async function init() {
       const [{ data: st }, { data: cats }, { data: prods }, { data: trs }] = await Promise.all([
         sb.from("store_settings").select("*").eq("id", 1).maybeSingle(),
@@ -490,9 +496,9 @@
       const freeMin = Number(settings.free_shipping_min || 0);
       document.getElementById("shippingBanner").textContent = freeMin > 0
         ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(freeMin)}`
-        : (settings.shipping_policy || "");
+        : cleanShippingText(settings.shipping_policy);
       document.getElementById("footerAbout").textContent = settings.about_text || "";
-      document.getElementById("footerShipping").textContent = `${settings.shipping_policy || ""} ${settings.delivery_time || ""}`.trim();
+      document.getElementById("footerShipping").textContent = cleanShippingText(settings.shipping_policy);
       const phonePart = settings.phone ? ` · ${settings.phone}` : "";
       document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
