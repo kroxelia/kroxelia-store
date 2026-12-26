@@ -93,7 +93,7 @@
     </div>
   </footer>
 
-  <!-- Modal Carrito -->
+  <!-- Modal Carrito (se mantiene por compatibilidad) -->
   <div id="cartModal" class="modal-backdrop hidden">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -113,6 +113,43 @@
     </div>
   </div>
 
+  <!-- BOTÓN FLOTANTE DEL CARRITO -->
+  <button
+    id="floatingCartBtn"
+    type="button"
+    aria-label="Abrir carrito de compras"
+    onclick="toggleCartDrawer(true)"
+    class="floating-cart-btn"
+  >
+    <span class="floating-cart-icon" aria-hidden="true">🛍️</span>
+    <span id="floatingCartCount" class="floating-cart-badge hidden">0</span>
+  </button>
+
+  <!-- FONDO OSCURO DEL PANEL -->
+  <div id="cartBackdrop" class="cart-backdrop hidden" onclick="toggleCartDrawer(false)"></div>
+
+  <!-- PANEL LATERAL FLOTANTE DEL CARRITO -->
+  <aside id="cartDrawer" class="cart-drawer hidden" aria-label="Carrito de compras">
+    <div class="cart-drawer-header">
+      <h3>Tu carrito</h3>
+      <button type="button" class="cart-close-btn" onclick="toggleCartDrawer(false)" aria-label="Cerrar carrito">✕</button>
+    </div>
+    <div id="cartDrawerItems" class="cart-drawer-items"></div>
+    <div class="cart-drawer-footer">
+      <div class="field" style="margin-bottom:10px;">
+        <label for="drawerCustomerName">Tu nombre (para WhatsApp)</label>
+        <input type="text" id="drawerCustomerName" placeholder="Ej. Ana López" />
+      </div>
+      <div class="cart-drawer-total">
+        <span>Subtotal</span>
+        <strong id="cartDrawerTotal">$0.00</strong>
+      </div>
+      <button type="button" class="btn btn-gold" style="width:100%;" onclick="sendWhatsapp()">
+        Enviar pedido por WhatsApp
+      </button>
+    </div>
+  </aside>
+
   <script>
     const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.KROXELIA_CONFIG;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -122,9 +159,21 @@
     let categories = [];
     let tiers = [];
     let activeCategory = "";
-    let cart = JSON.parse(localStorage.getItem("kroxelia_cart") || "[]");
+    let cart = loadSavedCart();
 
     const money = n => "$" + Number(n || 0).toFixed(2);
+
+    function loadSavedCart() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("kroxelia_cart") || "[]");
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .filter(item => item && item.product_id && Number(item.qty) > 0)
+          .map(item => ({ product_id: item.product_id, qty: Math.floor(Number(item.qty)) }));
+      } catch {
+        return [];
+      }
+    }
 
     function getCartQty(productId) {
       const found = cart.find((item) => item.product_id === productId);
@@ -284,22 +333,50 @@
       }
       saveCart();
       updateCartBadge();
+      renderCart();
+      renderProducts();
     }
 
-    function saveCart() { localStorage.setItem("kroxelia_cart", JSON.stringify(cart)); }
+    function saveCart() {
+      localStorage.setItem("kroxelia_cart", JSON.stringify(cart));
+    }
+
     function updateCartBadge() {
-      document.getElementById("cartCount").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      const totalQty = cart.reduce((s, i) => s + Number(i.qty || 0), 0);
+      const countEl = document.getElementById("cartCount");
+      const floatBadge = document.getElementById("floatingCartCount");
+      if (countEl) countEl.textContent = String(totalQty);
+      if (floatBadge) {
+        floatBadge.textContent = String(totalQty);
+        floatBadge.classList.toggle("hidden", totalQty === 0);
+      }
+    }
+
+    function toggleCartDrawer(open) {
+      const drawer = document.getElementById("cartDrawer");
+      const backdrop = document.getElementById("cartBackdrop");
+      if (!drawer || !backdrop) return;
+      if (open) renderCart();
+      drawer.classList.toggle("hidden", !open);
+      backdrop.classList.toggle("hidden", !open);
+      document.body.style.overflow = open ? "hidden" : "";
     }
 
     function renderCart() {
       const box = document.getElementById("cartItems");
+      const drawerBox = document.getElementById("cartDrawerItems");
+
       if (!cart.length) {
-        box.innerHTML = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
+        const emptyHtml = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
+        if (box) box.innerHTML = emptyHtml;
+        if (drawerBox) drawerBox.innerHTML = emptyHtml;
         document.getElementById("cartTotal").textContent = "$0.00";
+        document.getElementById("cartDrawerTotal").textContent = "$0.00";
         return;
       }
+
       const isLvProduct = (prod) => {
-        const text = `${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
+        const text = `${prod?.collection || ""} ${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
         return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
       };
 
@@ -314,7 +391,7 @@
       }, 0);
 
       let total = 0;
-      box.innerHTML = cart.map((item, idx) => {
+      const html = cart.map((item, idx) => {
         const p = products.find((x) => x.id === item.product_id);
         if (!p) return "";
         const groupQty = isLvProduct(p) ? lvQty : multiQty;
@@ -336,11 +413,16 @@
           </div>
         `;
       }).join("");
+
+      if (box) box.innerHTML = html;
+      if (drawerBox) drawerBox.innerHTML = html;
       document.getElementById("cartTotal").textContent = money(total);
+      document.getElementById("cartDrawerTotal").textContent = money(total);
     }
 
     function changeQty(idx, delta) {
       const item = cart[idx];
+      if (!item) return;
       const p = products.find(x => x.id === item.product_id);
       if (!p) return;
       const next = item.qty + delta;
@@ -355,13 +437,31 @@
 
     function sendWhatsapp() {
       if (!cart.length) return alert("Agrega productos al carrito primero.");
-      const name = document.getElementById("customerName").value.trim() || "Cliente";
-      const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+      const drawerName = document.getElementById("drawerCustomerName")?.value.trim();
+      const modalName = document.getElementById("customerName")?.value.trim();
+      const name = drawerName || modalName || "Cliente";
+
+      const isLvProduct = (prod) => {
+        const text = `${prod?.collection || ""} ${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
+        return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+      };
+
+      const lvQty = cart.reduce((sum, item) => {
+        const prod = products.find((x) => x.id === item.product_id);
+        return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
+      }, 0);
+
+      const multiQty = cart.reduce((sum, item) => {
+        const prod = products.find((x) => x.id === item.product_id);
+        return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
+      }, 0);
+
       let total = 0;
       const lines = cart.map(item => {
         const p = products.find(x => x.id === item.product_id);
         if (!p) return "";
-        const price = getUnitPrice(p, totalQty);
+        const groupQty = isLvProduct(p) ? lvQty : multiQty;
+        const price = getUnitPrice(p, groupQty);
         const line = price * item.qty;
         total += line;
         return `• ${p.sku} | ${p.name} | Cant: ${item.qty} | ${money(price)} c/u | Importe: ${money(line)}`;
@@ -402,6 +502,7 @@
       renderBrands();
       renderProducts();
       updateCartBadge();
+      renderCart();
     }
 
     document.getElementById("searchInput").addEventListener("input", renderProducts);
@@ -410,6 +511,9 @@
     document.getElementById("btnCart").addEventListener("click", () => { renderCart(); document.getElementById("cartModal").classList.remove("hidden"); });
     document.getElementById("closeCart").addEventListener("click", () => document.getElementById("cartModal").classList.add("hidden"));
     document.getElementById("sendWhatsappBtn").addEventListener("click", sendWhatsapp);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") toggleCartDrawer(false);
+    });
 
     init();
   </script>
