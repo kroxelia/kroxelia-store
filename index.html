@@ -157,12 +157,12 @@ function setProductQty(productId, nextQty) {
     cart.push({ product_id: productId, qty: clamped });
   } else {
     cart[idx].qty = clamped;
+    if (typeof saveCart === "function") saveCart();
+if (typeof updateCartBadge === "function") updateCartBadge();
+if (typeof renderProducts === "function") renderProducts();
+if (typeof renderCart === "function") renderCart();
   }
 
-  if (typeof saveCart === "function") saveCart();
-  if (typeof renderProducts === "function") renderProducts();
-  if (typeof renderCart === "function") renderCart();
-}
    function getUnitPrice(product, totalEligibleQty) {
   const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
   const isLv = text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
