@@ -58,7 +58,7 @@
             <tr>
               <th>Cantidad</th>
               <th>Precio por pieza</th>
-              <th>Ahorro vs menudeo</th>
+              <th>Ganancia estimada</th>
             </tr>
           </thead>
           <tbody id="lvTiersBody"></tbody>
@@ -544,10 +544,10 @@
 
     const LV_TIERS = [
       { range: "1 - 4", price: "$90.00", gain: "PRECIO MENUDEO", isGold: false },
-      { range: "5 - 9", price: "$60.00", gain: "-$30.00", isGold: true },
-      { range: "10 - 24", price: "$55.00", gain: "-$35.00", isGold: true },
-      { range: "25 - 49", price: "$50.00", gain: "-$40.00", isGold: true },
-      { range: "50 O MÁS", price: "$45.00", gain: "-$45.00", isGold: true }
+      { range: "5 - 9", price: "$60.00", gain: "+$30.00", isGold: true },
+      { range: "10 - 24", price: "$55.00", gain: "+$35.00", isGold: true },
+      { range: "25 - 49", price: "$50.00", gain: "+$40.00", isGold: true },
+      { range: "50 O MÁS", price: "$45.00", gain: "+$45.00", isGold: true }
     ];
 
     const multiBody = document.getElementById("multimarcaTiersBody");
