@@ -171,6 +171,11 @@
     let cart = loadSavedCart();
 
     const money = n => "$" + Number(n || 0).toFixed(2);
+    const escapeHtml = s => String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
 
     function loadSavedCart() {
       try {
@@ -259,7 +264,7 @@
       const visibleCats = categories.filter(c => c.is_active && validIds.has(c.id));
       const pills = document.getElementById("categoryPills");
       pills.innerHTML = `<button class="pill ${activeCategory === "" ? "active" : ""}" onclick="setCategory('')">Todo</button>` +
-        visibleCats.map(c => `<button class="pill ${activeCategory === c.id ? "active" : ""}" onclick="setCategory('${c.id}')">${c.name}</button>`).join("");
+        visibleCats.map(c => `<button class="pill ${activeCategory === c.id ? "active" : ""}" onclick="setCategory('${c.id}')">${escapeHtml(c.name)}</button>`).join("");
     }
 
     function setCategory(id) {
@@ -271,7 +276,35 @@
     function renderBrands() {
       const brands = [...new Set(products.map(p => p.brand).filter(Boolean))].sort();
       const sel = document.getElementById("brandFilter");
-      sel.innerHTML = `<option value="">Todas las marcas</option>` + brands.map(b => `<option value="${b}">${b}</option>`).join("");
+      sel.innerHTML = `<option value="">Todas las marcas</option>` + brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+    }
+
+    function resolveGenderBadge(product) {
+      const raw = String(
+        product?.gender || product?.audience || product?.segment || product?.sex || ""
+      ).trim().toLowerCase();
+
+      if (
+        raw.includes("hombre") ||
+        raw.includes("caballero") ||
+        raw.includes("masculino") ||
+        raw === "men" ||
+        raw === "male"
+      ) {
+        return { label: "Hombre", cls: "gender--hombre" };
+      }
+
+      if (
+        raw.includes("mujer") ||
+        raw.includes("dama") ||
+        raw.includes("femenino") ||
+        raw === "women" ||
+        raw === "female"
+      ) {
+        return { label: "Mujer", cls: "gender--mujer" };
+      }
+
+      return { label: "Unisex", cls: "gender--unisex" };
     }
 
     function renderProducts() {
@@ -301,33 +334,21 @@
       empty.classList.add("hidden");
 
       grid.innerHTML = list.map(p => {
-        const rawGender = String(p.gender || p.audience || p.segment || "").trim();
-        const normGender = rawGender.toLowerCase();
-        let genderLabel = "Unisex";
-        let genderClass = "gender--unisex";
-
-        if (normGender.includes("hombre") || normGender === "men" || normGender === "male" || normGender === "masculino") {
-          genderLabel = "Hombre";
-          genderClass = "gender--hombre";
-        } else if (normGender.includes("mujer") || normGender === "women" || normGender === "female" || normGender === "femenino") {
-          genderLabel = "Mujer";
-          genderClass = "gender--mujer";
-        }
-
-        const perfumeType = p.concentration || p.type || "Parfum";
-        const volumeLabel = p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml");
-        const imgSrc = p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA";
+        const { label: genderLabel, cls: genderClass } = resolveGenderBadge(p);
+        const perfumeType = escapeHtml(p.concentration || p.type || "Parfum");
+        const volumeLabel = escapeHtml(p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml"));
+        const imgSrc = escapeHtml(p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA");
 
         return `
           <article class="product-card">
             <div class="product-card__media">
-              ${stockBadge(p.stock)}
-              <img src="${imgSrc}" alt="${p.name || ""}" />
+              ${stockBadge(Number(p.stock ?? 0))}
+              <img src="${imgSrc}" alt="${escapeHtml(p.name || "")}" loading="lazy" />
             </div>
             <div class="product-card__body">
-              <div class="product-card__brand">${p.brand || ""}</div>
-              <div class="product-card__sku">${p.sku || ""}</div>
-              <div class="product-card__title">${p.name || ""}</div>
+              <div class="product-card__brand">${escapeHtml(p.brand || "")}</div>
+              <div class="product-card__sku">${escapeHtml(p.sku || "")}</div>
+              <div class="product-card__title">${escapeHtml(p.name || "")}</div>
               <span class="product-card__gender ${genderClass}">${genderLabel}</span>
               <div class="product-card__meta">
                 <div>Tipo: ${perfumeType}</div>
@@ -422,8 +443,8 @@
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:8px 0;gap:10px;">
             <div>
-              <strong>${p.name}</strong><br/>
-              <small style="color:var(--muted);">${p.sku} · ${money(price)} c/u</small>
+              <strong>${escapeHtml(p.name)}</strong><br/>
+              <small style="color:var(--muted);">${escapeHtml(p.sku)} · ${money(price)} c/u</small>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <button class="btn btn-outline btn-sm" onclick="changeQty(${idx}, -1)">-</button>
