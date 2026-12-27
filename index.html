@@ -301,7 +301,19 @@
       empty.classList.add("hidden");
 
       grid.innerHTML = list.map(p => {
-        const genderLabel = p.gender || p.audience || p.segment || "";
+        const rawGender = String(p.gender || p.audience || p.segment || "").trim();
+        const normGender = rawGender.toLowerCase();
+        let genderLabel = "Unisex";
+        let genderClass = "gender--unisex";
+
+        if (normGender.includes("hombre") || normGender === "men" || normGender === "male" || normGender === "masculino") {
+          genderLabel = "Hombre";
+          genderClass = "gender--hombre";
+        } else if (normGender.includes("mujer") || normGender === "women" || normGender === "female" || normGender === "femenino") {
+          genderLabel = "Mujer";
+          genderClass = "gender--mujer";
+        }
+
         const perfumeType = p.concentration || p.type || "Parfum";
         const volumeLabel = p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml");
         const imgSrc = p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA";
@@ -316,7 +328,7 @@
               <div class="product-card__brand">${p.brand || ""}</div>
               <div class="product-card__sku">${p.sku || ""}</div>
               <div class="product-card__title">${p.name || ""}</div>
-              ${genderLabel ? `<span class="product-card__gender">${genderLabel}</span>` : ""}
+              <span class="product-card__gender ${genderClass}">${genderLabel}</span>
               <div class="product-card__meta">
                 <div>Tipo: ${perfumeType}</div>
                 <div>Capacidad: ${volumeLabel}</div>
