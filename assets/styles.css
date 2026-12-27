@@ -507,3 +507,44 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
   font-weight: 700;
   color: var(--text, #1c1915);
 }
+
+/* Override final para garantizar centrado de escalas en móvil y escritorio */
+table.pricing-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+table.pricing-table thead th,
+table.pricing-table tbody td {
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+table.pricing-table thead th {
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #675f53;
+  padding: 14px 10px;
+  background: #f7f3ea;
+  border-bottom: 1px solid #dcd2c0;
+}
+
+table.pricing-table tbody td {
+  padding: 14px 10px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  border-bottom: 1px solid #ebe4d6;
+}
+
+@media (max-width: 768px) {
+  table.pricing-table thead th,
+  table.pricing-table tbody td {
+    padding: 12px 6px;
+    font-size: 0.84rem;
+    text-align: center !important;
+  }
+}
