@@ -113,7 +113,7 @@
           </div>
           <div style="display:flex;gap:10px;">
             <button class="btn btn-gold" onclick="saveProduct()">Guardar producto</button>
-            <button class="btn btn-outline" onclick="document.getElementById('productFormBox').classList.add('hidden')">Cancelar</button>
+            <button class="btn btn-outline" onclick="resetProductImageInput(); document.getElementById('productFormBox').classList.add('hidden')">Cancelar</button>
           </div>
         </div>
         <div class="table-wrap"><table id="productsTable"></table></div>
@@ -200,6 +200,34 @@
     let allProducts = [], allCategories = [], allSales = [], settings = {};
     let brandPrefixMap = new Map();
     let brandSkuTimer;
+    let previewObjectUrl = null;
+
+    function resetProductImageInput() {
+      const fileInput = document.getElementById("pfImageFile");
+      const preview = document.getElementById("pfPreview");
+      if (fileInput) fileInput.value = "";
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+      if (preview) {
+        preview.removeAttribute("src");
+        preview.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("pfImageFile").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      const preview = document.getElementById("pfPreview");
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+      if (!file || !preview) return;
+      previewObjectUrl = URL.createObjectURL(file);
+      preview.src = previewObjectUrl;
+      preview.classList.remove("hidden");
+    });
 
     function normalizeBrandKey(brandName) {
       return (brandName || "")
@@ -416,7 +444,7 @@
       document.getElementById("pfTitle").textContent = "Nuevo producto";
       ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume"].forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfSku").value = generateNextSkuForBrand("");
-      document.getElementById("pfPreview").classList.add("hidden");
+      resetProductImageInput();
       document.getElementById("productFormBox").classList.remove("hidden");
     }
 
@@ -513,6 +541,7 @@
       }
 
       if (res.error) return alert(res.error.message);
+      resetProductImageInput();
       document.getElementById("productFormBox").classList.add("hidden");
       await loadAll();
     }
@@ -656,3 +685,4 @@
   </script>
 </body>
 </html>
+```[cite: 7]
