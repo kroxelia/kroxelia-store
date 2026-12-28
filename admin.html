@@ -381,17 +381,23 @@
     }
 
     async function loadAll() {
-      const [{ data: prods }, { data: cats }, { data: sales }, { data: st }] = await Promise.all([
+      const [prodsRes, catsRes, salesRes, stRes] = await Promise.all([
         sb.from("products").select("*").order("created_at", { ascending: false }),
         sb.from("categories").select("*").order("sort_order"),
         sb.from("sales").select("*").order("created_at", { ascending: false }),
         sb.from("store_settings").select("*").eq("id", 1).maybeSingle()
       ]);
-      allProducts = prods || [];
+
+      if (salesRes.error) {
+        console.error("Error cargando sales:", salesRes.error);
+        alert("No se pudo leer el historial de ventas: " + salesRes.error.message);
+      }
+
+      allProducts = prodsRes.data || [];
       buildBrandPrefixMap(allProducts);
-      allCategories = cats || [];
-      allSales = sales || [];
-      settings = st || {};
+      allCategories = catsRes.data || [];
+      allSales = salesRes.data || [];
+      settings = stRes.data || {};
       renderDashboard();
       renderProductsTable();
       renderCategoriesTable();
@@ -657,7 +663,10 @@
             <td>${money(cost)}</td>
             <td><strong>${money(profit)}</strong></td>
             <td>${status}</td>
-            <td>${status === "completed" ? `<button class="btn btn-danger btn-sm" onclick="reverseSale('${s.id}')">Devolver</button>` : "-"}</td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${status === "completed" ? `<button class="btn btn-outline btn-sm" onclick="reverseSale('${s.id}')">Devolver</button>` : ""}
+              <button class="btn btn-danger btn-sm" onclick="deleteSale('${s.id}', '${num}')">Borrar</button>
+            </td>
           </tr>
         `;
       }).join("");
@@ -672,6 +681,20 @@
       if (!confirm("¿Devolver esta venta y regresar las unidades al inventario?")) return;
       const { error } = await sb.rpc("cancel_or_return_sale", { p_sale_id: id, p_new_status: "returned" });
       if (error) return alert(error.message);
+      await loadAll();
+    }
+
+    async function deleteSale(id, saleNumber = "") {
+      const label = saleNumber ? `la venta #${saleNumber}` : "esta venta";
+      if (!confirm(`¿Borrar permanentemente ${label} del historial? Esta acción no se puede deshacer.`)) return;
+
+      const { error } = await sb.from("sales").delete().eq("id", id);
+      if (error) {
+        console.error("Error borrando venta:", error);
+        return alert("No se pudo borrar la venta: " + error.message);
+      }
+
+      alert("Venta eliminada del historial.");
       await loadAll();
     }
 
@@ -716,4 +739,3 @@
   </script>
 </body>
 </html>
-
