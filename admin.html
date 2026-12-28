@@ -405,8 +405,8 @@
       const outStock = allProducts.filter(p => p.stock === 0).length;
       const totalUnits = allProducts.reduce((s, p) => s + p.stock, 0);
       const completed = allSales.filter(s => s.status === "completed");
-      const gross = completed.reduce((s, x) => s + Number(x.gross_total), 0);
-      const profit = completed.reduce((s, x) => s + Number(x.profit_total), 0);
+      const gross = completed.reduce((s, x) => s + Number(x.gross_total || 0), 0);
+      const profit = completed.reduce((s, x) => s + Number(x.profit_total || 0), 0);
 
       document.getElementById("kpiGrid").innerHTML = `
         <div class="kpi"><span>Productos registrados</span><strong>${allProducts.length}</strong></div>
@@ -606,35 +606,66 @@
       const prodId = document.getElementById("saleProd").value;
       const qty = parseInt(document.getElementById("saleQty").value || "1", 10);
       const p = allProducts.find(x => x.id === prodId);
-      const unitPrice = Number(document.getElementById("salePrice").value || (p ? p.price_retail : 0));
+      const rawPrice = document.getElementById("salePrice").value;
+      const unitPrice = rawPrice !== "" ? Number(rawPrice) : Number(p?.price_retail || 0);
+      const customerName = document.getElementById("saleCustomer").value.trim() || "Mostrador";
+      const paymentMethod = document.getElementById("saleMethod").value;
+
+      if (!prodId || Number.isNaN(qty) || qty <= 0) {
+        return alert("Selecciona un producto y una cantidad válida.");
+      }
 
       const { error } = await sb.rpc("create_sale", {
-        p_customer_name: document.getElementById("saleCustomer").value.trim(),
-        p_payment_method: document.getElementById("saleMethod").value,
+        p_customer_name: customerName,
+        p_payment_method: paymentMethod,
         p_discount_total: 0,
         p_notes: "",
         p_items: [{ product_id: prodId, qty, unit_price: unitPrice }]
       });
-      if (error) return alert(error.message);
+      if (error) {
+        console.error("Error create_sale:", error);
+        return alert("No se pudo registrar la venta: " + error.message);
+      }
+
+      document.getElementById("saleQty").value = "1";
+      document.getElementById("salePrice").value = "";
+      document.getElementById("saleCustomer").value = "";
+
       alert("Venta registrada y stock descontado.");
       await loadAll();
+      showTab("sales");
     }
 
     function renderSalesTable() {
+      const rows = (allSales || []).map(s => {
+        const num = s.sale_number ?? "-";
+        const dateStr = s.created_at ? new Date(s.created_at).toLocaleString() : "-";
+        const customer = s.customer_name || "Mostrador";
+        const method = s.payment_method || "-";
+        const gross = Number(s.gross_total ?? s.total ?? 0);
+        const cost = Number(s.cost_total ?? 0);
+        const profit = Number(s.profit_total ?? (gross - cost));
+        const status = s.status || "completed";
+
+        return `
+          <tr>
+            <td>${num}</td>
+            <td>${dateStr}</td>
+            <td>${customer}</td>
+            <td>${method}</td>
+            <td>${money(gross)}</td>
+            <td>${money(cost)}</td>
+            <td><strong>${money(profit)}</strong></td>
+            <td>${status}</td>
+            <td>${status === "completed" ? `<button class="btn btn-danger btn-sm" onclick="reverseSale('${s.id}')">Devolver</button>` : "-"}</td>
+          </tr>
+        `;
+      }).join("");
+
       document.getElementById("salesTable").innerHTML = `
         <thead><tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Método</th><th>Ingreso</th><th>Costo</th><th>Ganancia</th><th>Estado</th><th>Acción</th></tr></thead>
-        <tbody>${allSales.map(s => `
-          <tr>
-            <td>${s.sale_number}</td>
-            <td>${new Date(s.created_at).toLocaleString()}</td>
-            <td>${s.customer_name}</td>
-            <td>${s.payment_method}</td>
-            <td>${money(s.gross_total)}</td>
-            <td>${money(s.cost_total)}</td>
-            <td><strong>${money(s.profit_total)}</strong></td>
-            <td>${s.status}</td>
-            <td>${s.status === "completed" ? `<button class="btn btn-danger btn-sm" onclick="reverseSale('${s.id}')">Devolver</button>` : "-"}</td>
-          </tr>`).join("")}</tbody>`;
+        <tbody>${rows || `<tr><td colspan="9" style="text-align:center;color:var(--muted);">Aún no hay ventas registradas.</td></tr>`}</tbody>
+      `;
     }
 
     async function reverseSale(id) {
