@@ -149,12 +149,15 @@
       <!-- VENTAS -->
       <section id="tab-sales" class="tab-panel hidden">
         <div style="background:var(--surface);border:1px solid var(--border);padding:16px;border-radius:6px;margin-bottom:18px;">
-          <strong>Registrar nueva venta</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <strong>Registrar nueva venta</strong>
+            <button type="button" class="btn btn-gold btn-sm" onclick="openMultiSaleModal()">+ Registrar venta múltiple</button>
+          </div>
           <div class="form-grid" style="margin-top:10px;">
             <select id="saleProd"></select>
             <input type="number" id="saleQty" value="1" min="1" placeholder="Cantidad" />
             <input type="number" step="0.01" id="salePrice" placeholder="Precio unitario real" />
-            <input type="text" id="saleCustomer" placeholder="Cliente" />
+            <input type="text" id="saleCustomer" placeholder="Cliente / vendedor" />
             <select id="saleMethod">
               <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Otro</option>
             </select>
@@ -185,13 +188,75 @@
     </main>
   </div>
 
+  <!-- MODAL VENTA MÚLTIPLE -->
+  <div id="multiSaleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Registrar venta múltiple">
+    <div class="modal" style="max-width:920px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <h2>Registrar venta múltiple</h2>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeMultiSaleModal()">Cerrar</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="msSellerCustomer">Vendedor / Cliente</label>
+          <input type="text" id="msSellerCustomer" placeholder="Ej. Vendedor Juan / Cliente Ana" />
+        </div>
+        <div class="field">
+          <label for="msMethod">Método de pago</label>
+          <select id="msMethod">
+            <option>Efectivo</option>
+            <option>Transferencia</option>
+            <option>Tarjeta</option>
+            <option>Otro</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="msDiscount">Descuento total ($)</label>
+          <input type="number" id="msDiscount" min="0" step="0.01" value="0" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="msNotes">Nota (opcional)</label>
+        <input type="text" id="msNotes" placeholder="Ej. Lote de 7 perfumes distintos" />
+      </div>
+
+      <div class="table-wrap" style="margin:12px 0;">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto (stock y categoría)</th>
+              <th style="width:105px;">Cantidad</th>
+              <th style="width:130px;">Precio unit.</th>
+              <th style="width:115px;">Subtotal</th>
+              <th style="width:165px;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="multiSaleRows"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="addMultiSaleRow()">+ Agregar producto/perfume</button>
+        <div style="text-align:right;">
+          <div>Unidades totales: <strong id="msTotalUnits">0</strong></div>
+          <div>Subtotal: <strong id="msSubtotal">$0.00</strong></div>
+          <div style="font-size:1.08rem;">Monto total: <strong id="msTotalAmount">$0.00</strong></div>
+        </div>
+      </div>
+
+      <div id="multiSaleError" class="hidden" style="color:var(--danger);font-size:.86rem;margin-bottom:10px;"></div>
+      <button type="button" class="btn btn-gold" style="width:100%;" id="btnConfirmMultiSale" onclick="submitMultiSale()">
+        Confirmar y guardar venta múltiple
+      </button>
+    </div>
+  </div>
+
   <script>
     const { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } = window.KROXELIA_CONFIG;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const money = n => "$" + Number(n || 0).toFixed(2);
     const SKU_PAD = 4;
 
-    // Excepciones manuales opcionales (clave en MAYÚSCULAS sin espacios raros)
     const BRAND_PREFIX_OVERRIDES = {
       // "CAROLINAHERRERA": "CH",
       // "CARTIER": "CRT"
@@ -245,7 +310,6 @@
         String(a.created_at || "").localeCompare(String(b.created_at || ""))
       );
 
-      // 1) Conservar prefijos ya usados en SKUs existentes por marca
       for (const p of sorted) {
         const key = normalizeBrandKey(p.brand);
         const sku = (p.sku || "").trim().toUpperCase();
@@ -256,7 +320,6 @@
         }
       }
 
-      // 2) Asignar prefijos limpios a marcas sin SKU previo
       for (const p of sorted) {
         const key = normalizeBrandKey(p.brand);
         if (key && !map.has(key)) {
@@ -403,6 +466,7 @@
       renderCategoriesTable();
       renderInventorySelects();
       renderSalesTable();
+      refreshMultiSaleSelects();
       fillSettings();
     }
 
@@ -642,6 +706,236 @@
       showTab("sales");
     }
 
+    /* ===== VENTA MÚLTIPLE ===== */
+    function buildMultiSaleProductOptions(selectedId = "") {
+      const catMap = Object.fromEntries(allCategories.map(c => [c.id, c.name]));
+      return `<option value="">Selecciona un producto...</option>` + allProducts.map(p => {
+        const catName = catMap[p.category_id] || p.collection || "Catálogo";
+        const stock = Number(p.stock ?? 0);
+        const sel = p.id === selectedId ? "selected" : "";
+        return `<option value="${p.id}" ${sel}>${p.sku || ""} · ${p.name} (${catName} · Stock: ${stock})</option>`;
+      }).join("");
+    }
+
+    function refreshMultiSaleSelects() {
+      document.querySelectorAll("#multiSaleRows select.ms-product").forEach(sel => {
+        const curr = sel.value;
+        sel.innerHTML = buildMultiSaleProductOptions(curr);
+      });
+    }
+
+    function openMultiSaleModal() {
+      document.getElementById("multiSaleError").classList.add("hidden");
+      document.getElementById("multiSaleError").textContent = "";
+      document.getElementById("msSellerCustomer").value = "";
+      document.getElementById("msMethod").value = "Efectivo";
+      document.getElementById("msDiscount").value = "0";
+      document.getElementById("msNotes").value = "";
+      document.getElementById("multiSaleRows").innerHTML = "";
+      addMultiSaleRow();
+      document.getElementById("multiSaleModal").classList.remove("hidden");
+    }
+
+    function closeMultiSaleModal() {
+      document.getElementById("multiSaleModal").classList.add("hidden");
+    }
+
+    function addMultiSaleRow(seed = {}) {
+      const tbody = document.getElementById("multiSaleRows");
+      const tr = document.createElement("tr");
+      const prod = allProducts.find(p => p.id === seed.product_id);
+      const unitPrice = seed.unit_price ?? prod?.price_retail ?? 0;
+      const qty = Math.max(1, parseInt(seed.qty || "1", 10));
+
+      tr.innerHTML = `
+        <td>
+          <select class="ms-product" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;">
+            ${buildMultiSaleProductOptions(seed.product_id || "")}
+          </select>
+        </td>
+        <td>
+          <input type="number" class="ms-qty" min="1" step="1" value="${qty}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;" />
+        </td>
+        <td>
+          <input type="number" class="ms-price" min="0" step="0.01" value="${Number(unitPrice || 0)}" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;" />
+        </td>
+        <td class="ms-subtotal" style="font-weight:600;">$0.00</td>
+        <td>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm ms-dup">Duplicar</button>
+            <button type="button" class="btn btn-danger btn-sm ms-del">Eliminar</button>
+          </div>
+        </td>
+      `;
+
+      const sel = tr.querySelector(".ms-product");
+      const qtyEl = tr.querySelector(".ms-qty");
+      const priceEl = tr.querySelector(".ms-price");
+
+      sel.addEventListener("change", () => {
+        const found = allProducts.find(p => p.id === sel.value);
+        if (found && Number(priceEl.value || 0) === 0) {
+          priceEl.value = Number(found.price_retail || 0);
+        }
+        recalcMultiSaleTotals();
+      });
+      qtyEl.addEventListener("input", recalcMultiSaleTotals);
+      priceEl.addEventListener("input", recalcMultiSaleTotals);
+      document.getElementById("msDiscount").addEventListener("input", recalcMultiSaleTotals);
+
+      tr.querySelector(".ms-dup").addEventListener("click", () => {
+        addMultiSaleRow({
+          product_id: sel.value,
+          qty: parseInt(qtyEl.value || "1", 10),
+          unit_price: Number(priceEl.value || 0)
+        });
+      });
+
+      tr.querySelector(".ms-del").addEventListener("click", () => {
+        tr.remove();
+        if (!tbody.children.length) addMultiSaleRow();
+        recalcMultiSaleTotals();
+      });
+
+      tbody.appendChild(tr);
+      recalcMultiSaleTotals();
+    }
+
+    function collectMultiSaleRows() {
+      return [...document.querySelectorAll("#multiSaleRows tr")].map(tr => ({
+        product_id: tr.querySelector(".ms-product").value,
+        qty: parseInt(tr.querySelector(".ms-qty").value || "0", 10),
+        unit_price: Number(tr.querySelector(".ms-price").value || 0)
+      }));
+    }
+
+    function recalcMultiSaleTotals() {
+      let units = 0;
+      let subtotal = 0;
+      document.querySelectorAll("#multiSaleRows tr").forEach(tr => {
+        const qty = Math.max(0, parseInt(tr.querySelector(".ms-qty").value || "0", 10));
+        const price = Math.max(0, Number(tr.querySelector(".ms-price").value || 0));
+        const line = qty * price;
+        tr.querySelector(".ms-subtotal").textContent = money(line);
+        units += qty;
+        subtotal += line;
+      });
+      const discount = Math.max(0, Number(document.getElementById("msDiscount").value || 0));
+      const total = Math.max(0, subtotal - discount);
+
+      document.getElementById("msTotalUnits").textContent = String(units);
+      document.getElementById("msSubtotal").textContent = money(subtotal);
+      document.getElementById("msTotalAmount").textContent = money(total);
+    }
+
+    function validateMultiSale(rows) {
+      if (!rows.length) return "Agrega al menos un producto.";
+      const demand = new Map();
+      for (const r of rows) {
+        if (!r.product_id || Number.isNaN(r.qty) || r.qty <= 0) {
+          return "Selecciona un producto y una cantidad mayor a 0 en todas las filas.";
+        }
+        demand.set(r.product_id, (demand.get(r.product_id) || 0) + r.qty);
+      }
+      for (const [prodId, reqQty] of demand.entries()) {
+        const prod = allProducts.find(p => p.id === prodId);
+        const avail = Number(prod?.stock ?? 0);
+        if (!prod || reqQty > avail) {
+          return `Stock insuficiente para "${prod?.name || prodId}" (disponible: ${avail}, solicitado: ${reqQty}).`;
+        }
+      }
+      return null;
+    }
+
+    async function submitMultiSale() {
+      const errEl = document.getElementById("multiSaleError");
+      const btn = document.getElementById("btnConfirmMultiSale");
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+
+      const rows = collectMultiSaleRows();
+      const validationErr = validateMultiSale(rows);
+      if (validationErr) {
+        errEl.textContent = validationErr;
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const customerName = document.getElementById("msSellerCustomer").value.trim() || "Mostrador";
+      const paymentMethod = document.getElementById("msMethod").value;
+      const discountTotal = Math.max(0, Number(document.getElementById("msDiscount").value || 0));
+      const notes = document.getElementById("msNotes").value.trim();
+
+      btn.disabled = true;
+      try {
+        const rpcRes = await sb.rpc("create_sale", {
+          p_customer_name: customerName,
+          p_payment_method: paymentMethod,
+          p_discount_total: discountTotal,
+          p_notes: notes,
+          p_items: rows
+        });
+
+        if (rpcRes.error) {
+          const snapshots = [];
+          const demand = new Map();
+          for (const r of rows) {
+            demand.set(r.product_id, (demand.get(r.product_id) || 0) + r.qty);
+          }
+
+          try {
+            for (const [prodId, qty] of demand.entries()) {
+              const prod = allProducts.find(p => p.id === prodId);
+              const prevStock = Number(prod?.stock ?? 0);
+              const nextStock = prevStock - qty;
+              snapshots.push({ id: prodId, prevStock });
+
+              const { error: updErr } = await sb
+                .from("products")
+                .update({ stock: nextStock })
+                .eq("id", prodId)
+                .gte("stock", qty);
+              if (updErr) throw updErr;
+            }
+
+            const subtotal = rows.reduce((s, r) => s + r.qty * r.unit_price, 0);
+            const grossTotal = Math.max(0, subtotal - discountTotal);
+            const costTotal = rows.reduce((s, r) => {
+              const prod = allProducts.find(p => p.id === r.product_id);
+              return s + r.qty * Number(prod?.cost_unit || 0);
+            }, 0);
+
+            const { error: insErr } = await sb.from("sales").insert({
+              customer_name: customerName,
+              payment_method: paymentMethod,
+              discount_total: discountTotal,
+              gross_total: grossTotal,
+              cost_total: costTotal,
+              profit_total: grossTotal - costTotal,
+              notes,
+              status: "completed"
+            });
+            if (insErr) throw insErr;
+          } catch (fallbackErr) {
+            for (const snap of snapshots) {
+              await sb.from("products").update({ stock: snap.prevStock }).eq("id", snap.id);
+            }
+            throw new Error(`Rollback aplicado (${rpcRes.error.message}): ${fallbackErr.message || fallbackErr}`);
+          }
+        }
+
+        closeMultiSaleModal();
+        alert("Venta múltiple registrada y stock descontado.");
+        await loadAll();
+        showTab("sales");
+      } catch (err) {
+        errEl.textContent = err.message || String(err);
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function renderSalesTable() {
       const rows = (allSales || []).map(s => {
         const num = s.sale_number ?? "-";
@@ -734,6 +1028,10 @@
       alert("Configuración guardada.");
       await loadAll();
     }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeMultiSaleModal();
+    });
 
     checkSession();
   </script>
