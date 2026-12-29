@@ -25,7 +25,17 @@
     <h1 id="heroTitle">KROXELIA</h1>
     <div class="gold-divider"></div>
     <p id="aboutText">Elegancia, exclusividad y confianza en cada detalle.</p>
-    <p id="shippingBanner" style="font-size:.82rem;"></p>
+
+    <div id="shippingBanner" class="shipping-banner" aria-label="Políticas de envío">
+      <p class="shipping-banner__eyebrow">¡EL ENVÍO VA POR NUESTRA CUENTA!</p>
+      <p class="shipping-banner__highlight">
+        <strong>GRATIS</strong> En todos los productos y pedidos de 30 perfumes o más.
+      </p>
+      <div class="shipping-banner__rule">
+        <span><strong>1–29 Perfumes</strong> — Envío calculado automáticamente en el carrito según tu cantidad.</span>
+        <a href="#cartShippingPolicy" onclick="event.preventDefault(); toggleCartDrawer(true);" class="shipping-banner__link">Ver en carrito</a>
+      </div>
+    </div>
   </section>
 
   <main class="container">
@@ -109,13 +119,18 @@
         <h2>Tu carrito</h2>
         <button class="btn btn-outline btn-sm" id="closeCart">Cerrar</button>
       </div>
+      <div class="cart-shipping-note" style="margin-top:12px;">
+        <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>1–29 Perfumes:</strong> calculado automáticamente en el carrito.
+      </div>
       <div id="cartItems" style="margin:14px 0;"></div>
       <div class="field">
         <label>Tu nombre (para el pedido por WhatsApp)</label>
         <input type="text" id="customerName" placeholder="Ej. Ana López" />
       </div>
       <div style="text-align:right;margin:12px 0;">
-        <div>Subtotal: <strong id="cartTotal">$0.00</strong></div>
+        <div class="cart-summary-row"><span>Subtotal</span><strong id="cartSubtotal">$0.00</strong></div>
+        <div class="cart-summary-row"><span>Envío</span><strong id="cartShipping">Gratis</strong></div>
+        <div class="cart-summary-row cart-summary-row--total"><span>Total</span><strong id="cartTotal">$0.00</strong></div>
         <small style="color:var(--muted);">Enviar por WhatsApp no descuenta inventario hasta confirmar la venta.</small>
       </div>
       <button class="btn btn-gold" style="width:100%;" id="sendWhatsappBtn">Enviar pedido por WhatsApp</button>
@@ -143,14 +158,25 @@
       <h3>Tu carrito</h3>
       <button type="button" class="cart-close-btn" onclick="toggleCartDrawer(false)" aria-label="Cerrar carrito">✕</button>
     </div>
+    <div id="cartShippingPolicy" class="cart-shipping-note">
+      <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>1–29 Perfumes:</strong> calculado automáticamente.
+    </div>
     <div id="cartDrawerItems" class="cart-drawer-items"></div>
     <div class="cart-drawer-footer">
       <div class="field" style="margin-bottom:10px;">
         <label for="drawerCustomerName">Tu nombre (para WhatsApp)</label>
         <input type="text" id="drawerCustomerName" placeholder="Ej. Ana López" />
       </div>
-      <div class="cart-drawer-total">
+      <div class="cart-summary-row">
         <span>Subtotal</span>
+        <strong id="cartDrawerSubtotal">$0.00</strong>
+      </div>
+      <div class="cart-summary-row">
+        <span>Envío</span>
+        <strong id="cartDrawerShipping">Gratis</strong>
+      </div>
+      <div class="cart-drawer-total cart-summary-row--total">
+        <span>Total</span>
         <strong id="cartDrawerTotal">$0.00</strong>
       </div>
       <button type="button" class="btn btn-gold" style="width:100%;" onclick="sendWhatsapp()">
@@ -176,6 +202,9 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+
+    const PLACEHOLDER_IMG =
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' fill='%23efe9de'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%237a6d5e' font-family='sans-serif' font-size='12'%3EKROXELIA%3C/text%3E%3C/svg%3E";
 
     function loadSavedCart() {
       try {
@@ -231,9 +260,26 @@
       renderCart();
     }
 
-    function getUnitPrice(product, totalEligibleQty) {
+    function isLvProduct(product) {
       const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
-      const isLv = text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+      return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
+    }
+
+    function isPerfumeProduct(product) {
+      const catObj = categories.find(c => c.id === product?.category_id);
+      const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category || ""} ${product?.concentration || ""} ${product?.type || ""}`.toLowerCase();
+
+      const nonPerfumeHints = ["bolsa", "bolso", "lente", "gafa", "zapato", "calzado", "accesorio", "cinturon", "reloj"];
+      if (nonPerfumeHints.some(h => text.includes(h))) return false;
+
+      if (text.includes("perfume") || text.includes("fragancia") || text.includes("parfum") || text.includes("edp") || text.includes("edt")) {
+        return true;
+      }
+      return Boolean(product?.volume_ml || product?.capacity_ml);
+    }
+
+    function getUnitPrice(product, totalEligibleQty) {
+      const isLv = isLvProduct(product);
       const qty = Number(totalEligibleQty || 0);
 
       if (isLv) {
@@ -250,6 +296,53 @@
       if (qty >= 10) return 45;
       if (qty >= 5) return 50;
       return 80;
+    }
+
+    /**
+     * Función pura para calcular subtotal, unidades de perfume, tarifa y envío.
+     */
+    function calculateCartShipping(enrichedItems = []) {
+      let subtotal = 0;
+      let perfumeUnits = 0;
+
+      for (const entry of enrichedItems) {
+        const qty = Math.max(0, Number(entry.qty || 0));
+        const price = Math.max(0, Number(entry.unitPrice || 0));
+        subtotal += qty * price;
+        if (entry.isPerfume) perfumeUnits += qty;
+      }
+
+      let ratePerPerfume = 0;
+      let shippingCost = 0;
+
+      if (perfumeUnits >= 1 && perfumeUnits <= 4) {
+        ratePerPerfume = 5;
+        shippingCost = perfumeUnits * 5;
+      } else if (perfumeUnits >= 5 && perfumeUnits <= 10) {
+        ratePerPerfume = 3;
+        shippingCost = perfumeUnits * 3;
+      } else if (perfumeUnits >= 11 && perfumeUnits <= 29) {
+        ratePerPerfume = 2;
+        shippingCost = perfumeUnits * 2;
+      } else {
+        ratePerPerfume = 0;
+        shippingCost = 0;
+      }
+
+      return {
+        subtotal,
+        perfumeUnits,
+        ratePerPerfume,
+        shippingCost,
+        isFreeShipping: shippingCost === 0,
+        total: subtotal + shippingCost
+      };
+    }
+
+    function getVolumeLabel(product) {
+      const ml = product?.volume_ml ?? product?.capacity_ml ?? product?.capacity;
+      if (!ml) return "";
+      return String(ml).includes("ml") ? String(ml) : `${ml} ml`;
     }
 
     function stockBadge(stock) {
@@ -284,26 +377,12 @@
         product?.gender || product?.audience || product?.segment || product?.sex || ""
       ).trim().toLowerCase();
 
-      if (
-        raw.includes("hombre") ||
-        raw.includes("caballero") ||
-        raw.includes("masculino") ||
-        raw === "men" ||
-        raw === "male"
-      ) {
+      if (raw.includes("hombre") || raw.includes("caballero") || raw.includes("masculino") || raw === "men" || raw === "male") {
         return { label: "Hombre", cls: "gender--hombre" };
       }
-
-      if (
-        raw.includes("mujer") ||
-        raw.includes("dama") ||
-        raw.includes("femenino") ||
-        raw === "women" ||
-        raw === "female"
-      ) {
+      if (raw.includes("mujer") || raw.includes("dama") || raw.includes("femenino") || raw === "women" || raw === "female") {
         return { label: "Mujer", cls: "gender--mujer" };
       }
-
       return { label: "Unisex", cls: "gender--unisex" };
     }
 
@@ -336,8 +415,8 @@
       grid.innerHTML = list.map(p => {
         const { label: genderLabel, cls: genderClass } = resolveGenderBadge(p);
         const perfumeType = escapeHtml(p.concentration || p.type || "Parfum");
-        const volumeLabel = escapeHtml(p.volume_ml ? `${p.volume_ml} ml` : (p.capacity || "100 ml"));
-        const imgSrc = escapeHtml(p.primary_image_url || "https://placehold.co/600x600/F7F4EE/6E6A63?text=KROXELIA");
+        const volumeLabel = escapeHtml(getVolumeLabel(p) || "100 ml");
+        const imgSrc = escapeHtml(p.primary_image_url || PLACEHOLDER_IMG);
 
         return `
           <article class="product-card">
@@ -361,22 +440,6 @@
           </article>
         `;
       }).join("");
-    }
-
-    function addToCart(productId) {
-      const p = products.find(x => x.id === productId);
-      if (!p || p.stock <= 0) return;
-      const existing = cart.find(i => i.product_id === productId);
-      if (existing) {
-        if (existing.qty >= p.stock) return alert("No hay más piezas disponibles en inventario.");
-        existing.qty += 1;
-      } else {
-        cart.push({ product_id: productId, qty: 1 });
-      }
-      saveCart();
-      updateCartBadge();
-      renderCart();
-      renderProducts();
     }
 
     function saveCart() {
@@ -404,24 +467,7 @@
       document.body.style.overflow = open ? "hidden" : "";
     }
 
-    function renderCart() {
-      const box = document.getElementById("cartItems");
-      const drawerBox = document.getElementById("cartDrawerItems");
-
-      if (!cart.length) {
-        const emptyHtml = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
-        if (box) box.innerHTML = emptyHtml;
-        if (drawerBox) drawerBox.innerHTML = emptyHtml;
-        document.getElementById("cartTotal").textContent = "$0.00";
-        document.getElementById("cartDrawerTotal").textContent = "$0.00";
-        return;
-      }
-
-      const isLvProduct = (prod) => {
-        const text = `${prod?.collection || ""} ${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
-        return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
-      };
-
+    function buildCartSummary() {
       const lvQty = cart.reduce((sum, item) => {
         const prod = products.find((x) => x.id === item.product_id);
         return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
@@ -432,34 +478,93 @@
         return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
       }, 0);
 
-      let total = 0;
-      const html = cart.map((item, idx) => {
+      const enriched = cart.map((item, idx) => {
         const p = products.find((x) => x.id === item.product_id);
-        if (!p) return "";
+        if (!p) return null;
         const groupQty = isLvProduct(p) ? lvQty : multiQty;
-        const price = getUnitPrice(p, groupQty);
-        const line = price * item.qty;
-        total += line;
+        const unitPrice = getUnitPrice(p, groupQty);
+        return {
+          idx,
+          product: p,
+          qty: Number(item.qty || 0),
+          unitPrice,
+          lineTotal: unitPrice * Number(item.qty || 0),
+          isPerfume: isPerfumeProduct(p)
+        };
+      }).filter(Boolean);
+
+      const shipping = calculateCartShipping(enriched);
+      return { enriched, shipping };
+    }
+
+    function renderCart() {
+      const box = document.getElementById("cartItems");
+      const drawerBox = document.getElementById("cartDrawerItems");
+      const policyEl = document.getElementById("cartShippingPolicy");
+
+      const { enriched, shipping } = buildCartSummary();
+
+      if (policyEl) {
+        policyEl.innerHTML =
+          shipping.perfumeUnits >= 1 && shipping.perfumeUnits <= 29
+            ? `<strong>1–29 Perfumes:</strong> ${shipping.perfumeUnits} perfume(s) × ${money(shipping.ratePerPerfume)} c/u. No-perfumes y 30+ perfumes tienen envío gratis.`
+            : `<strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más.`;
+      }
+
+      if (!enriched.length) {
+        const emptyHtml = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
+        if (box) box.innerHTML = emptyHtml;
+        if (drawerBox) drawerBox.innerHTML = emptyHtml;
+        ["cartSubtotal", "cartTotal", "cartDrawerSubtotal", "cartDrawerTotal"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = "$0.00";
+        });
+        ["cartShipping", "cartDrawerShipping"].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = "Gratis";
+        });
+        return;
+      }
+
+      const html = enriched.map(({ idx, product: p, qty, unitPrice, lineTotal }) => {
+        const imgSrc = escapeHtml(p.primary_image_url || PLACEHOLDER_IMG);
+        const mlText = escapeHtml(getVolumeLabel(p));
         return `
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding:8px 0;gap:10px;">
-            <div>
-              <strong>${escapeHtml(p.name)}</strong><br/>
-              <small style="color:var(--muted);">${escapeHtml(p.sku)} · ${money(price)} c/u</small>
+          <div class="cart-item">
+            <img
+              src="${imgSrc}"
+              alt="${escapeHtml(p.name || "")}"
+              class="cart-item-thumb"
+              loading="lazy"
+              onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';"
+            />
+            <div style="min-width:0;">
+              <div class="cart-item-title">${escapeHtml(p.name)}</div>
+              ${mlText ? `<div class="cart-item-ml">${mlText}</div>` : ""}
+              <small style="color:var(--muted);">${escapeHtml(p.sku || "")} · ${money(unitPrice)} c/u</small>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <button class="btn btn-outline btn-sm" onclick="changeQty(${idx}, -1)">-</button>
-              <span>${item.qty}</span>
+              <span>${qty}</span>
               <button class="btn btn-outline btn-sm" onclick="changeQty(${idx}, 1)">+</button>
-              <strong style="min-width:70px;text-align:right;">${money(line)}</strong>
+              <strong style="min-width:70px;text-align:right;">${money(lineTotal)}</strong>
             </div>
           </div>
         `;
       }).join("");
 
+      const shippingLabel = shipping.isFreeShipping ? "Gratis" : money(shipping.shippingCost);
+
       if (box) box.innerHTML = html;
       if (drawerBox) drawerBox.innerHTML = html;
-      document.getElementById("cartTotal").textContent = money(total);
-      document.getElementById("cartDrawerTotal").textContent = money(total);
+
+      document.getElementById("cartSubtotal").textContent = money(shipping.subtotal);
+      document.getElementById("cartShipping").textContent = shippingLabel;
+      document.getElementById("cartTotal").textContent = money(shipping.total);
+
+      document.getElementById("cartDrawerSubtotal").textContent = money(shipping.subtotal);
+      document.getElementById("cartDrawerShipping").textContent = shippingLabel;
+      document.getElementById("cartDrawerTotal").textContent = money(shipping.total);
     }
 
     function changeQty(idx, delta) {
@@ -483,33 +588,21 @@
       const modalName = document.getElementById("customerName")?.value.trim();
       const name = drawerName || modalName || "Cliente";
 
-      const isLvProduct = (prod) => {
-        const text = `${prod?.collection || ""} ${prod?.category || ""} ${prod?.brand || ""} ${prod?.name || ""}`.toLowerCase();
-        return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
-      };
+      const { enriched, shipping } = buildCartSummary();
+      const lines = enriched.map(({ product: p, qty, unitPrice, lineTotal }) => {
+        const ml = getVolumeLabel(p);
+        const mlPart = ml ? ` (${ml})` : "";
+        return `• ${p.sku} | ${p.name}${mlPart} | Cant: ${qty} | ${money(unitPrice)} c/u | Importe: ${money(lineTotal)}`;
+      }).join("\n");
 
-      const lvQty = cart.reduce((sum, item) => {
-        const prod = products.find((x) => x.id === item.product_id);
-        return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
-      }, 0);
+      const shippingLine = shipping.isFreeShipping ? "Gratis" : money(shipping.shippingCost);
+      const msg =
+        `Hola ${settings.store_name || "KROXELIA"}, soy ${name} y quiero hacer el siguiente pedido:\n\n` +
+        `${lines}\n\n` +
+        `Subtotal: ${money(shipping.subtotal)}\n` +
+        `Envío: ${shippingLine}\n` +
+        `Total estimado: ${money(shipping.total)}`;
 
-      const multiQty = cart.reduce((sum, item) => {
-        const prod = products.find((x) => x.id === item.product_id);
-        return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
-      }, 0);
-
-      let total = 0;
-      const lines = cart.map(item => {
-        const p = products.find(x => x.id === item.product_id);
-        if (!p) return "";
-        const groupQty = isLvProduct(p) ? lvQty : multiQty;
-        const price = getUnitPrice(p, groupQty);
-        const line = price * item.qty;
-        total += line;
-        return `• ${p.sku} | ${p.name} | Cant: ${item.qty} | ${money(price)} c/u | Importe: ${money(line)}`;
-      }).filter(Boolean).join("\n");
-
-      const msg = `Hola ${settings.store_name || "KROXELIA"}, soy ${name} y quiero hacer el siguiente pedido:\n\n${lines}\n\nTotal estimado: ${money(total)}`;
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
       window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
     }
@@ -535,12 +628,10 @@
       document.getElementById("storeName").textContent = settings.store_name || "KROXELIA";
       document.getElementById("heroTitle").textContent = settings.store_name || "KROXELIA";
       document.getElementById("aboutText").textContent = settings.about_text || "";
-      const freeMin = Number(settings.free_shipping_min || 0);
-      document.getElementById("shippingBanner").textContent = freeMin > 0
-        ? `Envío: ${money(settings.shipping_cost)} · Envío gratis desde ${money(freeMin)}`
-        : cleanShippingText(settings.shipping_policy);
       document.getElementById("footerAbout").textContent = settings.about_text || "";
-      document.getElementById("footerShipping").textContent = cleanShippingText(settings.shipping_policy);
+      document.getElementById("footerShipping").textContent =
+        cleanShippingText(settings.shipping_policy) ||
+        "Envío gratis en todos los productos y en pedidos de 30 perfumes o más. 1–29 perfumes calculado en el carrito.";
       const phonePart = settings.phone ? ` · ${settings.phone}` : "";
       document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
