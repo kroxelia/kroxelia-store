@@ -332,12 +332,20 @@
 
     function isPerfumeProduct(product) {
       const catObj = categories.find(c => c.id === product?.category_id);
-      const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category || ""} ${product?.concentration || ""} ${product?.type || ""}`.toLowerCase();
+      const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category || ""} ${product?.concentration || ""} ${product?.type || ""} ${product?.sku || ""}`.toLowerCase();
 
       const nonPerfumeHints = ["bolsa", "bolso", "lente", "gafa", "zapato", "calzado", "accesorio", "cinturon", "reloj"];
       if (nonPerfumeHints.some(h => text.includes(h))) return false;
 
-      if (text.includes("perfume") || text.includes("fragancia") || text.includes("parfum") || text.includes("edp") || text.includes("edt")) {
+      if (
+        isLvProduct(product) ||
+        text.includes("perfume") ||
+        text.includes("fragancia") ||
+        text.includes("parfum") ||
+        text.includes("edp") ||
+        text.includes("edt") ||
+        /^(amo|rmf|lou)-/i.test(String(product?.sku || ""))
+      ) {
         return true;
       }
       return Boolean(product?.volume_ml || product?.capacity_ml);
@@ -580,7 +588,7 @@
 
       const tierNote =
         totalPerfumesCombinados > 0
-          ? `<div style="margin-top:4px;font-size:0.75rem;color:var(--muted);">Tu tramo de mayoreo se calcula sumando todos los perfumes (Multimarca + Louis Vuitton: <strong>${totalPerfumesCombinados}</strong>).</div>`
+          ? `<div style="margin-top:4px;font-size:0.75rem;color:var(--muted);">Tramo combinado actual: <strong>${totalPerfumesCombinados}</strong> perfume(s) (Multimarca + Louis Vuitton).</div>`
           : "";
 
       const policyHtml = shippingMsg + tierNote;
