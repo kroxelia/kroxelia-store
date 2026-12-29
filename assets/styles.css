@@ -464,6 +464,26 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
   object-fit: contain;
 }
 
+/* Marcado visual claro para productos agotados */
+.product-card.is-out-of-stock {
+  opacity: 0.72;
+  filter: grayscale(0.35);
+  border-style: dashed;
+}
+
+.product-card.is-out-of-stock .product-card__media::after {
+  content: "AGOTADO";
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 6px 10px;
+  background: rgba(26, 26, 26, 0.86);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+}
+
 .product-card__body {
   padding: 14px;
   display: flex;
