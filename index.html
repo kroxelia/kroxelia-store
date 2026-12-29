@@ -121,7 +121,7 @@
           <button class="btn btn-outline btn-sm" id="closeCart">Cerrar</button>
         </div>
       </div>
-      <div class="cart-shipping-note" style="margin-top:12px;">
+      <div id="cartModalPolicy" class="cart-shipping-note" style="margin-top:12px;">
         <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>Menos de 30 perfumes:</strong> calculado automáticamente en el carrito.
       </div>
       <div id="cartItems" style="margin:14px 0;"></div>
@@ -220,6 +220,26 @@
 
     const PLACEHOLDER_IMG =
       "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' fill='%23efe9de'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%237a6d5e' font-family='sans-serif' font-size='12'%3EKROXELIA%3C/text%3E%3C/svg%3E";
+
+    // Configuración de tablas de precios por mayoreo (USD por unidad)
+    const LV_MIN_UNIT_PRICE = 45; // Piso mínimo garantizado para Louis Vuitton (50+ combinados)
+
+    const PRICE_TIERS_MULTIMARCA = [
+      { min: 100, price: 26 },
+      { min: 50, price: 30 },
+      { min: 25, price: 35 },
+      { min: 10, price: 45 },
+      { min: 5, price: 50 },
+      { min: 1, price: 80 }
+    ];
+
+    const PRICE_TIERS_LV = [
+      { min: 50, price: 45 },
+      { min: 25, price: 50 },
+      { min: 10, price: 55 },
+      { min: 5, price: 60 },
+      { min: 1, price: 90 }
+    ];
 
     function loadSavedCart() {
       try {
@@ -323,26 +343,27 @@
       return Boolean(product?.volume_ml || product?.capacity_ml);
     }
 
-    function getUnitPrice(product, totalEligibleQty) {
+    /**
+     * Función pura: calcula el precio unitario usando el total COMBINADO de perfumes
+     * (Multimarca + Louis Vuitton), pero tomando el monto de la tabla propia de cada producto.
+     */
+    function getUnitPrice(product, combinedPerfumeQty) {
+      const qty = Math.max(0, Number(combinedPerfumeQty || 0));
       const isLv = isLvProduct(product);
-      const qty = Math.max(0, Number(totalEligibleQty || 0));
+      const table = isLv ? PRICE_TIERS_LV : PRICE_TIERS_MULTIMARCA;
+
+      const matchedTier = table.find((tier) => qty >= tier.min);
+      const rawPrice = matchedTier ? matchedTier.price : table[table.length - 1].price;
 
       if (isLv) {
-        if (qty >= 50) return 45;
-        if (qty >= 25) return 50;
-        if (qty >= 10) return 55;
-        if (qty >= 5) return 60;
-        return 90;
+        return Math.max(LV_MIN_UNIT_PRICE, rawPrice);
       }
-
-      if (qty >= 100) return 26;
-      if (qty >= 50) return 30;
-      if (qty >= 25) return 35;
-      if (qty >= 10) return 45;
-      if (qty >= 5) return 50;
-      return 80;
+      return rawPrice;
     }
 
+    /**
+     * Función pura: costo de envío independiente sobre la cantidad N de perfumes.
+     */
     function calculateShippingCost(perfumeUnits) {
       const n = Math.max(0, Number(perfumeUnits || 0));
       if (n === 0 || n >= 30) return { ratePerPerfume: 0, shippingCost: 0, isFreeShipping: true };
@@ -351,6 +372,9 @@
       return { ratePerPerfume: 2, shippingCost: n * 2, isFreeShipping: false };
     }
 
+    /**
+     * Función pura: totales del carrito separando subtotal, envío y total.
+     */
     function calculateCartTotals(enrichedItems = []) {
       let subtotal = 0;
       let perfumeUnits = 0;
@@ -502,48 +526,66 @@
     }
 
     function buildCartSummary() {
-      const lvQty = cart.reduce((sum, item) => {
-        const prod = products.find((x) => x.id === item.product_id);
-        return sum + (isLvProduct(prod) ? Number(item.qty || 0) : 0);
-      }, 0);
+      let lvQty = 0;
+      let multiQty = 0;
 
-      const multiQty = cart.reduce((sum, item) => {
+      for (const item of cart) {
         const prod = products.find((x) => x.id === item.product_id);
-        return sum + (!isLvProduct(prod) ? Number(item.qty || 0) : 0);
-      }, 0);
+        if (!prod || !isPerfumeProduct(prod)) continue;
+
+        const qty = Math.max(0, Number(item.qty || 0));
+        if (isLvProduct(prod)) {
+          lvQty += qty;
+        } else {
+          multiQty += qty;
+        }
+      }
+
+      const totalPerfumesCombinados = lvQty + multiQty;
 
       const enriched = cart.map((item, idx) => {
         const p = products.find((x) => x.id === item.product_id);
         if (!p) return null;
-        const groupQty = isLvProduct(p) ? lvQty : multiQty;
-        const unitPrice = getUnitPrice(p, groupQty);
+        const isPerfume = isPerfumeProduct(p);
+        const unitPrice = isPerfume
+          ? getUnitPrice(p, totalPerfumesCombinados)
+          : Number(p.price_retail || p.price || 0);
+
         return {
           idx,
           product: p,
           qty: Number(item.qty || 0),
           unitPrice,
           lineTotal: unitPrice * Number(item.qty || 0),
-          isPerfume: isPerfumeProduct(p)
+          isPerfume
         };
       }).filter(Boolean);
 
       const totals = calculateCartTotals(enriched);
-      return { enriched, totals };
+      return { enriched, totals, lvQty, multiQty, totalPerfumesCombinados };
     }
 
     function renderCart() {
       const box = document.getElementById("cartItems");
       const drawerBox = document.getElementById("cartDrawerItems");
       const policyEl = document.getElementById("cartShippingPolicy");
+      const modalPolicyEl = document.getElementById("cartModalPolicy");
 
-      const { enriched, totals } = buildCartSummary();
+      const { enriched, totals, totalPerfumesCombinados } = buildCartSummary();
 
-      if (policyEl) {
-        policyEl.innerHTML =
-          totals.perfumeUnits >= 1 && totals.perfumeUnits <= 29
-            ? `<strong>Menos de 30 perfumes:</strong> ${totals.perfumeUnits} perfume(s) × ${money(totals.ratePerPerfume)} c/u. No-perfumes y 30+ perfumes tienen envío gratis.`
-            : `<strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más.`;
-      }
+      const shippingMsg =
+        totals.perfumeUnits >= 1 && totals.perfumeUnits <= 29
+          ? `<strong>Menos de 30 perfumes:</strong> ${totals.perfumeUnits} perfume(s) × ${money(totals.ratePerPerfume)} c/u. No-perfumes y 30+ perfumes tienen envío gratis.`
+          : `<strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más.`;
+
+      const tierNote =
+        totalPerfumesCombinados > 0
+          ? `<div style="margin-top:4px;font-size:0.75rem;color:var(--muted);">Tu tramo de mayoreo se calcula sumando todos los perfumes (Multimarca + Louis Vuitton: <strong>${totalPerfumesCombinados}</strong>).</div>`
+          : "";
+
+      const policyHtml = shippingMsg + tierNote;
+      if (policyEl) policyEl.innerHTML = policyHtml;
+      if (modalPolicyEl) modalPolicyEl.innerHTML = policyHtml;
 
       if (!enriched.length) {
         const emptyHtml = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
@@ -633,7 +675,7 @@
       const modalName = document.getElementById("customerName")?.value.trim();
       const name = drawerName || modalName || "Cliente";
 
-      const { enriched, totals } = buildCartSummary();
+      const { enriched, totals, totalPerfumesCombinados } = buildCartSummary();
       const lines = enriched.map(({ product: p, qty, unitPrice, lineTotal }) => {
         const ml = getVolumeLabel(p);
         const mlPart = ml ? ` (${ml})` : "";
@@ -644,6 +686,7 @@
       const msg =
         `Hola ${settings.store_name || "KROXELIA"}, soy ${name} y quiero hacer el siguiente pedido:\n\n` +
         `${lines}\n\n` +
+        `Perfumes combinados: ${totalPerfumesCombinados}\n` +
         `Subtotal: ${money(totals.subtotal)}\n` +
         `Envío: ${shippingLine}\n` +
         `Total estimado: ${money(totals.total)}`;
