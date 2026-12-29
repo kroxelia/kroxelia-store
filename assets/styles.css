@@ -633,7 +633,10 @@ table.pricing-table tbody td {
 
 /* ===== Banner Editorial de Envío y Carrito Actualizado ===== */
 .shipping-banner {
-  max-width: 680px;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  max-width: 720px;
   margin: 18px auto 0;
   padding: 18px 22px;
   background: #fff;
@@ -703,10 +706,10 @@ table.pricing-table tbody td {
   margin: 12px 0 0;
 }
 
-/* Miniatura cuadrada y datos por ítem en el carrito */
+/* Miniatura cuadrada fija y datos por ítem en el carrito */
 .cart-item {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   padding: 10px 0;
@@ -718,8 +721,13 @@ table.pricing-table tbody td {
 }
 
 .cart-item-thumb {
-  width: 56px;
-  height: 56px;
+  width: 56px !important;
+  height: 56px !important;
+  min-width: 56px;
+  min-height: 56px;
+  max-width: 56px;
+  max-height: 56px;
+  flex-shrink: 0;
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid var(--border);
@@ -737,6 +745,49 @@ table.pricing-table tbody td {
   font-size: 0.78rem;
   color: var(--muted);
   margin: 2px 0;
+}
+
+.cart-item-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.cart-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cart-remove-btn {
+  background: transparent;
+  border: none;
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.cart-remove-btn:hover {
+  text-decoration: underline;
+}
+
+.cart-clear-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cart-clear-btn:hover {
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 /* Filas de Subtotal, Envío y Total */
