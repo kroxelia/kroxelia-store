@@ -32,7 +32,7 @@
         <strong>GRATIS</strong> En todos los productos y pedidos de 30 perfumes o más.
       </p>
       <div class="shipping-banner__rule">
-        <span><strong>1–29 Perfumes</strong> — Envío calculado automáticamente en el carrito según tu cantidad.</span>
+        <span><strong>Menos de 30 perfumes</strong> — Envío calculado automáticamente en el carrito según tu cantidad.</span>
         <a href="#cartShippingPolicy" onclick="event.preventDefault(); toggleCartDrawer(true);" class="shipping-banner__link">Ver en carrito</a>
       </div>
     </div>
@@ -115,12 +115,15 @@
   <!-- Modal Carrito (se mantiene por compatibilidad) -->
   <div id="cartModal" class="modal-backdrop hidden">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <h2>Tu carrito</h2>
-        <button class="btn btn-outline btn-sm" id="closeCart">Cerrar</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button type="button" class="cart-clear-btn" onclick="clearCart()">Vaciar carrito</button>
+          <button class="btn btn-outline btn-sm" id="closeCart">Cerrar</button>
+        </div>
       </div>
       <div class="cart-shipping-note" style="margin-top:12px;">
-        <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>1–29 Perfumes:</strong> calculado automáticamente en el carrito.
+        <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>Menos de 30 perfumes:</strong> calculado automáticamente en el carrito.
       </div>
       <div id="cartItems" style="margin:14px 0;"></div>
       <div class="field">
@@ -156,10 +159,13 @@
   <aside id="cartDrawer" class="cart-drawer hidden" aria-label="Carrito de compras">
     <div class="cart-drawer-header">
       <h3>Tu carrito</h3>
-      <button type="button" class="cart-close-btn" onclick="toggleCartDrawer(false)" aria-label="Cerrar carrito">✕</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="cart-clear-btn" onclick="clearCart()">Vaciar carrito</button>
+        <button type="button" class="cart-close-btn" onclick="toggleCartDrawer(false)" aria-label="Cerrar carrito">✕</button>
+      </div>
     </div>
     <div id="cartShippingPolicy" class="cart-shipping-note">
-      <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>1–29 Perfumes:</strong> calculado automáticamente.
+      <strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más. <strong>Menos de 30 perfumes:</strong> calculado automáticamente.
     </div>
     <div id="cartDrawerItems" class="cart-drawer-items"></div>
     <div class="cart-drawer-footer">
@@ -240,6 +246,17 @@
       `;
     }
 
+    function updateProductCardAction(productId) {
+      const prod = products.find((x) => x.id === productId);
+      if (!prod) return;
+      const card = document.querySelector(`.product-card[data-product-id="${productId}"]`);
+      if (!card) return;
+      const actionsEl = card.querySelector(".product-card__actions");
+      if (actionsEl) {
+        actionsEl.innerHTML = renderCardAction(prod.id, Number(prod.stock ?? 1));
+      }
+    }
+
     function setProductQty(productId, nextQty) {
       const prod = products.find((x) => x.id === productId);
       const maxStock = Number(prod?.stock ?? 999);
@@ -256,7 +273,26 @@
 
       saveCart();
       updateCartBadge();
-      renderProducts();
+      updateProductCardAction(productId);
+      renderCart();
+    }
+
+    function removeCartItem(productId) {
+      cart = cart.filter((item) => item.product_id !== productId);
+      saveCart();
+      updateCartBadge();
+      updateProductCardAction(productId);
+      renderCart();
+    }
+
+    function clearCart() {
+      if (!cart.length) return;
+      if (!confirm("¿Vaciar todo el carrito?")) return;
+      const affectedIds = cart.map((item) => item.product_id);
+      cart = [];
+      saveCart();
+      updateCartBadge();
+      affectedIds.forEach(updateProductCardAction);
       renderCart();
     }
 
@@ -278,9 +314,12 @@
       return Boolean(product?.volume_ml || product?.capacity_ml);
     }
 
+    /**
+     * Función pura: precio unitario por mayoreo según la cantidad total del grupo.
+     */
     function getUnitPrice(product, totalEligibleQty) {
       const isLv = isLvProduct(product);
-      const qty = Number(totalEligibleQty || 0);
+      const qty = Math.max(0, Number(totalEligibleQty || 0));
 
       if (isLv) {
         if (qty >= 50) return 45;
@@ -299,9 +338,20 @@
     }
 
     /**
-     * Función pura para calcular subtotal, unidades de perfume, tarifa y envío.
+     * Función pura: costo de envío independiente sobre la cantidad N de perfumes.
      */
-    function calculateCartShipping(enrichedItems = []) {
+    function calculateShippingCost(perfumeUnits) {
+      const n = Math.max(0, Number(perfumeUnits || 0));
+      if (n === 0 || n >= 30) return { ratePerPerfume: 0, shippingCost: 0, isFreeShipping: true };
+      if (n <= 4) return { ratePerPerfume: 5, shippingCost: n * 5, isFreeShipping: false };
+      if (n <= 10) return { ratePerPerfume: 3, shippingCost: n * 3, isFreeShipping: false };
+      return { ratePerPerfume: 2, shippingCost: n * 2, isFreeShipping: false };
+    }
+
+    /**
+     * Función pura: totales del carrito separando subtotal, envío y total.
+     */
+    function calculateCartTotals(enrichedItems = []) {
       let subtotal = 0;
       let perfumeUnits = 0;
 
@@ -312,30 +362,14 @@
         if (entry.isPerfume) perfumeUnits += qty;
       }
 
-      let ratePerPerfume = 0;
-      let shippingCost = 0;
-
-      if (perfumeUnits >= 1 && perfumeUnits <= 4) {
-        ratePerPerfume = 5;
-        shippingCost = perfumeUnits * 5;
-      } else if (perfumeUnits >= 5 && perfumeUnits <= 10) {
-        ratePerPerfume = 3;
-        shippingCost = perfumeUnits * 3;
-      } else if (perfumeUnits >= 11 && perfumeUnits <= 29) {
-        ratePerPerfume = 2;
-        shippingCost = perfumeUnits * 2;
-      } else {
-        ratePerPerfume = 0;
-        shippingCost = 0;
-      }
-
+      const shipping = calculateShippingCost(perfumeUnits);
       return {
         subtotal,
         perfumeUnits,
-        ratePerPerfume,
-        shippingCost,
-        isFreeShipping: shippingCost === 0,
-        total: subtotal + shippingCost
+        ratePerPerfume: shipping.ratePerPerfume,
+        shippingCost: shipping.shippingCost,
+        isFreeShipping: shipping.isFreeShipping,
+        total: subtotal + shipping.shippingCost
       };
     }
 
@@ -419,10 +453,10 @@
         const imgSrc = escapeHtml(p.primary_image_url || PLACEHOLDER_IMG);
 
         return `
-          <article class="product-card">
+          <article class="product-card" data-product-id="${escapeHtml(p.id)}">
             <div class="product-card__media">
               ${stockBadge(Number(p.stock ?? 0))}
-              <img src="${imgSrc}" alt="${escapeHtml(p.name || "")}" loading="lazy" />
+              <img src="${imgSrc}" alt="${escapeHtml(p.name || "")}" loading="lazy" decoding="async" />
             </div>
             <div class="product-card__body">
               <div class="product-card__brand">${escapeHtml(p.brand || "")}</div>
@@ -493,8 +527,8 @@
         };
       }).filter(Boolean);
 
-      const shipping = calculateCartShipping(enriched);
-      return { enriched, shipping };
+      const totals = calculateCartTotals(enriched);
+      return { enriched, totals };
     }
 
     function renderCart() {
@@ -502,12 +536,12 @@
       const drawerBox = document.getElementById("cartDrawerItems");
       const policyEl = document.getElementById("cartShippingPolicy");
 
-      const { enriched, shipping } = buildCartSummary();
+      const { enriched, totals } = buildCartSummary();
 
       if (policyEl) {
         policyEl.innerHTML =
-          shipping.perfumeUnits >= 1 && shipping.perfumeUnits <= 29
-            ? `<strong>1–29 Perfumes:</strong> ${shipping.perfumeUnits} perfume(s) × ${money(shipping.ratePerPerfume)} c/u. No-perfumes y 30+ perfumes tienen envío gratis.`
+          totals.perfumeUnits >= 1 && totals.perfumeUnits <= 29
+            ? `<strong>Menos de 30 perfumes:</strong> ${totals.perfumeUnits} perfume(s) × ${money(totals.ratePerPerfume)} c/u. No-perfumes y 30+ perfumes tienen envío gratis.`
             : `<strong>¡EL ENVÍO VA POR NUESTRA CUENTA!</strong> Gratis en todos los productos y pedidos de 30 perfumes o más.`;
       }
 
@@ -535,7 +569,10 @@
               src="${imgSrc}"
               alt="${escapeHtml(p.name || "")}"
               class="cart-item-thumb"
-              loading="lazy"
+              width="56"
+              height="56"
+              loading="eager"
+              decoding="async"
               onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';"
             />
             <div style="min-width:0;">
@@ -543,28 +580,31 @@
               ${mlText ? `<div class="cart-item-ml">${mlText}</div>` : ""}
               <small style="color:var(--muted);">${escapeHtml(p.sku || "")} · ${money(unitPrice)} c/u</small>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button class="btn btn-outline btn-sm" onclick="changeQty(${idx}, -1)">-</button>
-              <span>${qty}</span>
-              <button class="btn btn-outline btn-sm" onclick="changeQty(${idx}, 1)">+</button>
-              <strong style="min-width:70px;text-align:right;">${money(lineTotal)}</strong>
+            <div class="cart-item-actions">
+              <div class="cart-item-controls">
+                <button type="button" class="btn btn-outline btn-sm" onclick="changeQty(${idx}, -1)">-</button>
+                <span>${qty}</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="changeQty(${idx}, 1)">+</button>
+                <strong style="min-width:68px;text-align:right;">${money(lineTotal)}</strong>
+              </div>
+              <button type="button" class="cart-remove-btn" onclick="removeCartItem('${p.id}')">Eliminar</button>
             </div>
           </div>
         `;
       }).join("");
 
-      const shippingLabel = shipping.isFreeShipping ? "Gratis" : money(shipping.shippingCost);
+      const shippingLabel = totals.isFreeShipping ? "Gratis" : money(totals.shippingCost);
 
       if (box) box.innerHTML = html;
       if (drawerBox) drawerBox.innerHTML = html;
 
-      document.getElementById("cartSubtotal").textContent = money(shipping.subtotal);
+      document.getElementById("cartSubtotal").textContent = money(totals.subtotal);
       document.getElementById("cartShipping").textContent = shippingLabel;
-      document.getElementById("cartTotal").textContent = money(shipping.total);
+      document.getElementById("cartTotal").textContent = money(totals.total);
 
-      document.getElementById("cartDrawerSubtotal").textContent = money(shipping.subtotal);
+      document.getElementById("cartDrawerSubtotal").textContent = money(totals.subtotal);
       document.getElementById("cartDrawerShipping").textContent = shippingLabel;
-      document.getElementById("cartDrawerTotal").textContent = money(shipping.total);
+      document.getElementById("cartDrawerTotal").textContent = money(totals.total);
     }
 
     function changeQty(idx, delta) {
@@ -573,13 +613,18 @@
       const p = products.find(x => x.id === item.product_id);
       if (!p) return;
       const next = item.qty + delta;
-      if (next <= 0) cart.splice(idx, 1);
-      else if (next <= p.stock) item.qty = next;
-      else alert("Stock máximo disponible: " + p.stock);
+      if (next <= 0) {
+        cart.splice(idx, 1);
+      } else if (next <= p.stock) {
+        item.qty = next;
+      } else {
+        alert("Stock máximo disponible: " + p.stock);
+        return;
+      }
       saveCart();
       updateCartBadge();
+      updateProductCardAction(p.id);
       renderCart();
-      renderProducts();
     }
 
     function sendWhatsapp() {
@@ -588,20 +633,20 @@
       const modalName = document.getElementById("customerName")?.value.trim();
       const name = drawerName || modalName || "Cliente";
 
-      const { enriched, shipping } = buildCartSummary();
+      const { enriched, totals } = buildCartSummary();
       const lines = enriched.map(({ product: p, qty, unitPrice, lineTotal }) => {
         const ml = getVolumeLabel(p);
         const mlPart = ml ? ` (${ml})` : "";
         return `• ${p.sku} | ${p.name}${mlPart} | Cant: ${qty} | ${money(unitPrice)} c/u | Importe: ${money(lineTotal)}`;
       }).join("\n");
 
-      const shippingLine = shipping.isFreeShipping ? "Gratis" : money(shipping.shippingCost);
+      const shippingLine = totals.isFreeShipping ? "Gratis" : money(totals.shippingCost);
       const msg =
         `Hola ${settings.store_name || "KROXELIA"}, soy ${name} y quiero hacer el siguiente pedido:\n\n` +
         `${lines}\n\n` +
-        `Subtotal: ${money(shipping.subtotal)}\n` +
+        `Subtotal: ${money(totals.subtotal)}\n` +
         `Envío: ${shippingLine}\n` +
-        `Total estimado: ${money(shipping.total)}`;
+        `Total estimado: ${money(totals.total)}`;
 
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
       window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, "_blank");
@@ -631,7 +676,7 @@
       document.getElementById("footerAbout").textContent = settings.about_text || "";
       document.getElementById("footerShipping").textContent =
         cleanShippingText(settings.shipping_policy) ||
-        "Envío gratis en todos los productos y en pedidos de 30 perfumes o más. 1–29 perfumes calculado en el carrito.";
+        "Envío gratis en todos los productos y en pedidos de 30 perfumes o más. Menos de 30 perfumes calculado en el carrito.";
       const phonePart = settings.phone ? ` · ${settings.phone}` : "";
       document.getElementById("footerContact").textContent = `${settings.email || ""}${phonePart}`;
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
