@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KROXELIA</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png?v=3" />
-<link rel="apple-touch-icon" href="assets/favicon.png?v=3" />
+  <link rel="apple-touch-icon" href="assets/favicon.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/styles.css" />
@@ -34,7 +34,7 @@
         <strong>GRATIS</strong> En todos los productos y pedidos de 30 perfumes o más.
       </p>
       <div class="shipping-banner__rule">
-        <span><strong>Menos de 30 perfumes</strong> — Envío calculado automáticamente en el carrito según tu cantidad.</span>
+        <span><strong>Menos de 30 perfumes</strong> — Envío calculado automáticamente en el carrito según tu cantidad (no-perfumes sin envío).</span>
       </div>
     </div>
   </section>
@@ -132,8 +132,10 @@
         <input type="text" id="customerName" placeholder="Ej. Ana López" />
       </div>
       <div style="text-align:right;margin:12px 0;">
-        <div class="cart-summary-row"><span>Subtotal</span><strong id="cartSubtotal">$0.00</strong></div>
-        <div class="cart-summary-row"><span>Envío</span><strong id="cartShipping">Gratis</strong></div>
+        <div class="cart-summary-row"><span>Subtotal perfumes</span><strong id="cartPerfumeSubtotal">$0.00</strong></div>
+        <div class="cart-summary-row"><span>Subtotal no-perfumes</span><strong id="cartOtherSubtotal">$0.00</strong></div>
+        <div class="cart-summary-row"><span>Subtotal general</span><strong id="cartSubtotal">$0.00</strong></div>
+        <div class="cart-summary-row"><span>Envío (perfumes)</span><strong id="cartShipping">Gratis</strong></div>
         <div class="cart-summary-row cart-summary-row--total"><span>Total</span><strong id="cartTotal">$0.00</strong></div>
         <small style="color:var(--muted);">Enviar por WhatsApp no descuenta inventario hasta confirmar la venta.</small>
       </div>
@@ -185,11 +187,19 @@
         <input type="text" id="drawerCustomerName" placeholder="Ej. Ana López" />
       </div>
       <div class="cart-summary-row">
-        <span>Subtotal</span>
+        <span>Subtotal perfumes</span>
+        <strong id="cartDrawerPerfumeSubtotal">$0.00</strong>
+      </div>
+      <div class="cart-summary-row">
+        <span>Subtotal no-perfumes</span>
+        <strong id="cartDrawerOtherSubtotal">$0.00</strong>
+      </div>
+      <div class="cart-summary-row">
+        <span>Subtotal general</span>
         <strong id="cartDrawerSubtotal">$0.00</strong>
       </div>
       <div class="cart-summary-row">
-        <span>Envío</span>
+        <span>Envío (perfumes)</span>
         <strong id="cartDrawerShipping">Gratis</strong>
       </div>
       <div class="cart-drawer-total cart-summary-row--total">
@@ -224,7 +234,7 @@
       "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' fill='%23efe9de'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%237a6d5e' font-family='sans-serif' font-size='12'%3EKROXELIA%3C/text%3E%3C/svg%3E";
 
     // Configuración de tablas de precios por mayoreo (USD por unidad)
-    const LV_MIN_UNIT_PRICE = 45; // Piso mínimo garantizado para Louis Vuitton (50+ combinados)
+    const LV_MIN_UNIT_PRICE = 45;
 
     const PRICE_TIERS_MULTIMARCA = [
       { min: 100, price: 26 },
@@ -336,7 +346,7 @@
       const catObj = categories.find(c => c.id === product?.category_id);
       const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category || ""} ${product?.concentration || ""} ${product?.type || ""} ${product?.sku || ""}`.toLowerCase();
 
-      const nonPerfumeHints = ["bolsa", "bolso", "lente", "gafa", "zapato", "calzado", "accesorio", "cinturon", "reloj"];
+      const nonPerfumeHints = ["bolsa", "bolso", "bag", "lente", "gafa", "glass", "ropa", "clothing", "zapato", "calzado", "accesorio", "cinturon", "reloj"];
       if (nonPerfumeHints.some(h => text.includes(h))) return false;
 
       if (
@@ -353,10 +363,6 @@
       return Boolean(product?.volume_ml || product?.capacity_ml);
     }
 
-    /**
-     * Función pura: calcula el precio unitario usando el total COMBINADO de perfumes
-     * (Multimarca + Louis Vuitton), pero tomando el monto de la tabla propia de cada producto.
-     */
     function getUnitPrice(product, combinedPerfumeQty) {
       const qty = Math.max(0, Number(combinedPerfumeQty || 0));
       const isLv = isLvProduct(product);
@@ -371,9 +377,6 @@
       return rawPrice;
     }
 
-    /**
-     * Función pura: costo de envío independiente sobre la cantidad N de perfumes.
-     */
     function calculateShippingCost(perfumeUnits) {
       const n = Math.max(0, Number(perfumeUnits || 0));
       if (n === 0 || n >= 30) return { ratePerPerfume: 0, shippingCost: 0, isFreeShipping: true };
@@ -382,22 +385,28 @@
       return { ratePerPerfume: 2, shippingCost: n * 2, isFreeShipping: false };
     }
 
-    /**
-     * Función pura: totales del carrito separando subtotal, envío y total.
-     */
     function calculateCartTotals(enrichedItems = []) {
-      let subtotal = 0;
+      let perfumeSubtotal = 0;
+      let otherSubtotal = 0;
       let perfumeUnits = 0;
 
       for (const entry of enrichedItems) {
         const qty = Math.max(0, Number(entry.qty || 0));
         const price = Math.max(0, Number(entry.unitPrice || 0));
-        subtotal += qty * price;
-        if (entry.isPerfume) perfumeUnits += qty;
+        const line = qty * price;
+        if (entry.isPerfume) {
+          perfumeSubtotal += line;
+          perfumeUnits += qty;
+        } else {
+          otherSubtotal += line;
+        }
       }
 
+      const subtotal = perfumeSubtotal + otherSubtotal;
       const shipping = calculateShippingCost(perfumeUnits);
       return {
+        perfumeSubtotal,
+        otherSubtotal,
         subtotal,
         perfumeUnits,
         ratePerPerfume: shipping.ratePerPerfume,
@@ -411,6 +420,12 @@
       const ml = product?.volume_ml ?? product?.capacity_ml ?? product?.capacity;
       if (!ml) return "";
       return String(ml).includes("ml") ? String(ml) : `${ml} ml`;
+    }
+
+    function formatListField(val) {
+      if (!val) return "";
+      if (Array.isArray(val)) return val.filter(Boolean).join(", ");
+      return String(val).trim();
     }
 
     function stockBadge(stock) {
@@ -454,10 +469,6 @@
       return { label: "Unisex", cls: "gender--unisex" };
     }
 
-    /**
-     * Prioridad absoluta: productos con stock > 0 primero, agotados al final.
-     * Mantiene filtros/búsqueda y usa el criterio seleccionado como desempate.
-     */
     function sortCatalogProducts(list, sortMode) {
       return [...list].sort((a, b) => {
         const aInStock = Number(a.stock ?? 0) > 0 ? 1 : 0;
@@ -478,6 +489,35 @@
 
         return String(a.name || "").localeCompare(String(b.name || ""), "es", { sensitivity: "base" });
       });
+    }
+
+    function renderConditionalMeta(product, isPerfume) {
+      if (isPerfume) {
+        const { label: genderLabel, cls: genderClass } = resolveGenderBadge(product);
+        const perfumeType = escapeHtml(product.concentration || product.type || "Parfum");
+        const volumeLabel = escapeHtml(getVolumeLabel(product) || "100 ml");
+        return `
+          <span class="product-card__gender ${genderClass}">${genderLabel}</span>
+          <div class="product-card__meta product-meta-conditional">
+            <div class="product-meta-line">Tipo: <strong>${perfumeType}</strong></div>
+            <div class="product-card__ml product-meta-line">Capacidad: <strong>${volumeLabel}</strong></div>
+          </div>
+        `;
+      }
+
+      const dims = formatListField(product.dimensions);
+      const sizes = formatListField(product.sizes);
+      const colors = formatListField(product.colors);
+      const lines = [];
+      if (dims) lines.push(`<div class="product-meta-line">Dimensiones: <strong>${escapeHtml(dims)}</strong></div>`);
+      if (sizes) lines.push(`<div class="product-meta-line">Tallas: <strong>${escapeHtml(sizes)}</strong></div>`);
+      if (colors) lines.push(`<div class="product-meta-line">Colores: <strong>${escapeHtml(colors)}</strong></div>`);
+
+      return `
+        <div class="product-card__meta product-meta-conditional">
+          ${lines.join("")}
+        </div>
+      `;
     }
 
     function renderProducts() {
@@ -508,13 +548,14 @@
       grid.innerHTML = list.map(p => {
         const stock = Number(p.stock ?? 0);
         const isOut = stock <= 0;
-        const { label: genderLabel, cls: genderClass } = resolveGenderBadge(p);
-        const perfumeType = escapeHtml(p.concentration || p.type || "Parfum");
-        const volumeLabel = escapeHtml(getVolumeLabel(p) || "100 ml");
+        const isPerfume = isPerfumeProduct(p);
         const imgSrc = escapeHtml(p.primary_image_url || PLACEHOLDER_IMG);
+        const priceHtml = !isPerfume
+          ? `<div class="card-price">${money(p.price_retail || p.price || 0)}</div>`
+          : "";
 
         return `
-          <article class="product-card ${isOut ? "is-out-of-stock" : ""}" data-product-id="${escapeHtml(p.id)}">
+          <article class="product-card ${isOut ? "is-out-of-stock" : ""} ${!isPerfume ? "category-non-perfume" : ""}" data-product-id="${escapeHtml(p.id)}">
             <div class="product-card__media">
               ${stockBadge(stock)}
               <img src="${imgSrc}" alt="${escapeHtml(p.name || "")}" loading="lazy" decoding="async" />
@@ -523,11 +564,8 @@
               <div class="product-card__brand">${escapeHtml(p.brand || "")}</div>
               <div class="product-card__sku">${escapeHtml(p.sku || "")}</div>
               <div class="product-card__title">${escapeHtml(p.name || "")}</div>
-              <span class="product-card__gender ${genderClass}">${genderLabel}</span>
-              <div class="product-card__meta">
-                <div>Tipo: ${perfumeType}</div>
-                <div>Capacidad: ${volumeLabel}</div>
-              </div>
+              ${renderConditionalMeta(p, isPerfume)}
+              ${priceHtml}
               <div class="product-card__actions">
                 ${renderCardAction(p.id, stock)}
               </div>
@@ -628,7 +666,8 @@
         const emptyHtml = `<p style="color:var(--muted);">Tu carrito está vacío.</p>`;
         if (box) box.innerHTML = emptyHtml;
         if (drawerBox) drawerBox.innerHTML = emptyHtml;
-        ["cartSubtotal", "cartTotal", "cartDrawerSubtotal", "cartDrawerTotal"].forEach(id => {
+        ["cartPerfumeSubtotal", "cartOtherSubtotal", "cartSubtotal", "cartTotal",
+         "cartDrawerPerfumeSubtotal", "cartDrawerOtherSubtotal", "cartDrawerSubtotal", "cartDrawerTotal"].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.textContent = "$0.00";
         });
@@ -639,9 +678,13 @@
         return;
       }
 
-      const html = enriched.map(({ idx, product: p, qty, unitPrice, lineTotal }) => {
+      const html = enriched.map(({ idx, product: p, qty, unitPrice, lineTotal, isPerfume }) => {
         const imgSrc = escapeHtml(p.primary_image_url || PLACEHOLDER_IMG);
-        const mlText = escapeHtml(getVolumeLabel(p));
+        const mlText = isPerfume ? escapeHtml(getVolumeLabel(p)) : "";
+        const extraAttr = !isPerfume
+          ? [formatListField(p.dimensions), formatListField(p.sizes), formatListField(p.colors)].filter(Boolean).join(" · ")
+          : "";
+
         return `
           <div class="cart-item">
             <img
@@ -657,7 +700,8 @@
             <div style="min-width:0;">
               <div class="cart-item-title">${escapeHtml(p.name)}</div>
               ${mlText ? `<div class="cart-item-ml">${mlText}</div>` : ""}
-              <small style="color:var(--muted);">${escapeHtml(p.sku || "")} · ${money(unitPrice)} c/u</small>
+              ${extraAttr ? `<div class="cart-item-ml">${escapeHtml(extraAttr)}</div>` : ""}
+              <small style="color:var(--muted);">${escapeHtml(p.sku || "")} · ${money(unitPrice)} c/u${!isPerfume ? " · Sin envío" : ""}</small>
             </div>
             <div class="cart-item-actions">
               <div class="cart-item-controls">
@@ -677,10 +721,14 @@
       if (box) box.innerHTML = html;
       if (drawerBox) drawerBox.innerHTML = html;
 
+      document.getElementById("cartPerfumeSubtotal").textContent = money(totals.perfumeSubtotal);
+      document.getElementById("cartOtherSubtotal").textContent = money(totals.otherSubtotal);
       document.getElementById("cartSubtotal").textContent = money(totals.subtotal);
       document.getElementById("cartShipping").textContent = shippingLabel;
       document.getElementById("cartTotal").textContent = money(totals.total);
 
+      document.getElementById("cartDrawerPerfumeSubtotal").textContent = money(totals.perfumeSubtotal);
+      document.getElementById("cartDrawerOtherSubtotal").textContent = money(totals.otherSubtotal);
       document.getElementById("cartDrawerSubtotal").textContent = money(totals.subtotal);
       document.getElementById("cartDrawerShipping").textContent = shippingLabel;
       document.getElementById("cartDrawerTotal").textContent = money(totals.total);
@@ -713,8 +761,8 @@
       const name = drawerName || modalName || "Cliente";
 
       const { enriched, totals, totalPerfumesCombinados } = buildCartSummary();
-      const lines = enriched.map(({ product: p, qty, unitPrice, lineTotal }) => {
-        const ml = getVolumeLabel(p);
+      const lines = enriched.map(({ product: p, qty, unitPrice, lineTotal, isPerfume }) => {
+        const ml = isPerfume ? getVolumeLabel(p) : "";
         const mlPart = ml ? ` (${ml})` : "";
         return `• ${p.sku} | ${p.name}${mlPart} | Cant: ${qty} | ${money(unitPrice)} c/u | Importe: ${money(lineTotal)}`;
       }).join("\n");
@@ -724,8 +772,10 @@
         `Hola ${settings.store_name || "KROXELIA"}, soy ${name} y quiero hacer el siguiente pedido:\n\n` +
         `${lines}\n\n` +
         `Perfumes combinados: ${totalPerfumesCombinados}\n` +
-        `Subtotal: ${money(totals.subtotal)}\n` +
-        `Envío: ${shippingLine}\n` +
+        `Subtotal perfumes: ${money(totals.perfumeSubtotal)}\n` +
+        `Subtotal no-perfumes: ${money(totals.otherSubtotal)}\n` +
+        `Subtotal general: ${money(totals.subtotal)}\n` +
+        `Envío (perfumes): ${shippingLine}\n` +
         `Total estimado: ${money(totals.total)}`;
 
       const wa = (settings.whatsapp_number || "").replace(/\D/g, "");
