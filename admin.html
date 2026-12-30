@@ -68,44 +68,65 @@
             <div class="field"><label>Existencias</label><input type="number" id="pfStock" /></div>
           </div>
           <div class="field"><label>Descripción</label><textarea id="pfDesc" rows="2"></textarea></div>
-          <div class="field">
-            <label for="prodGender">Dirigido a</label>
-            <select id="prodGender" name="gender">
-              <option value="">Seleccionar...</option>
-              <option value="Hombre">Hombre</option>
-              <option value="Mujer">Mujer</option>
-              <option value="Unisex">Unisex</option>
-            </select>
+
+          <!-- Campos exclusivos de perfumes -->
+          <div id="perfumeFieldsGroup" class="form-grid">
+            <div class="field">
+              <label for="prodGender">Dirigido a</label>
+              <select id="prodGender" name="gender">
+                <option value="">Seleccionar...</option>
+                <option value="Hombre">Hombre</option>
+                <option value="Mujer">Mujer</option>
+                <option value="Unisex">Unisex</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="prodConcentration">Tipo de perfume</label>
+              <select id="prodConcentration" name="concentration">
+                <option value="">Seleccionar...</option>
+                <option value="Parfum">Parfum</option>
+                <option value="EDP">Eau de Parfum (EDP)</option>
+                <option value="EDT">Eau de Toilette (EDT)</option>
+                <option value="EDC">Eau de Cologne (EDC)</option>
+                <option value="Extracto">Extracto</option>
+                <option value="Elixir">Elixir</option>
+                <option value="Essence">Essence</option>
+                <option value="Gift Set">Gift Set</option>
+                <option value="Extrait de Parfum">Extrait de Parfum</option>
+                <option value="Parfum Intense">Parfum Intense</option>
+                <option value="EDP Extrême">EDP Extrême</option>
+                <option value="EDP Intense">EDP Intense</option>
+                <option value="Hair & Body Mist">Hair &amp; Body Mist</option>
+                <option value="Cologne">Cologne</option>
+                <option value="Elixir de Parfum">Elixir de Parfum</option>
+                <option value="EDT Intense">EDT Intense</option>
+                <option value="Absolu de Parfum">Absolu de Parfum</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="prodVolume">Capacidad (ml)</label>
+              <input id="prodVolume" name="volume_ml" type="number" min="0.1" step="any" placeholder="Ej. 100 o 7.5" />
+            </div>
           </div>
 
-          <div class="field">
-            <label for="prodConcentration">Tipo de perfume</label>
-            <select id="prodConcentration" name="concentration">
-              <option value="">Seleccionar...</option>
-              <option value="Parfum">Parfum</option>
-              <option value="EDP">Eau de Parfum (EDP)</option>
-              <option value="EDT">Eau de Toilette (EDT)</option>
-              <option value="EDC">Eau de Cologne (EDC)</option>
-              <option value="Extracto">Extracto</option>
-              <option value="Elixir">Elixir</option>
-              <option value="Essence">Essence</option>
-              <option value="Gift Set">Gift Set</option>
-              <option value="Extrait de Parfum">Extrait de Parfum</option>
-              <option value="Parfum Intense">Parfum Intense</option>
-              <option value="EDP Extrême">EDP Extrême</option>
-              <option value="EDP Intense">EDP Intense</option>
-              <option value="Hair & Body Mist">Hair &amp; Body Mist</option>
-              <option value="Cologne">Cologne</option>
-              <option value="Elixir de Parfum">Elixir de Parfum</option>
-              <option value="EDT Intense">EDT Intense</option>
-              <option value="Absolu de Parfum">Absolu de Parfum</option>
-            </select>
+          <!-- Campos condicionales para Bolsas, Lentes, Ropa y otras categorías -->
+          <div id="nonPerfumeFieldsGroup" class="form-grid hidden">
+            <div class="field">
+              <label for="pfDimensions">Dimensiones (ej. 30 × 22 × 12 cm)</label>
+              <input id="pfDimensions" placeholder="Ej. 30 x 22 x 12 cm" />
+            </div>
+            <div class="field">
+              <label for="pfSizes">Tallas / Medidas (separadas por coma)</label>
+              <input id="pfSizes" placeholder="Ej. S, M, L, XL o Única" />
+            </div>
+            <div class="field">
+              <label for="pfColors">Colores disponibles (separados por coma)</label>
+              <input id="pfColors" placeholder="Ej. Negro, Café, Dorado" />
+            </div>
           </div>
 
-          <div class="field">
-            <label for="prodVolume">Capacidad (ml)</label>
-            <input id="prodVolume" name="volume_ml" type="number" min="0.1" step="any" placeholder="Ej. 100 o 7.5" />
-          </div>
           <div class="field">
             <label>Fotografía principal (se optimiza automáticamente a WebP)</label>
             <input type="file" id="pfImageFile" accept="image/*" />
@@ -133,7 +154,11 @@
         <div style="background:var(--surface);border:1px solid var(--border);padding:14px;border-radius:6px;margin-bottom:16px;">
           <strong>Entrada o ajuste de inventario</strong>
           <div class="form-grid" style="margin-top:10px;">
-            <select id="invProd"></select>
+            <div class="autocomplete-wrap">
+              <input type="text" id="invSearch" placeholder="Buscar producto por SKU, nombre o marca..." autocomplete="off" style="width:100%;" />
+              <div id="invAutocomplete" class="autocomplete-list hidden"></div>
+              <select id="invProd" style="width:100%;margin-top:6px;"></select>
+            </div>
             <select id="invType">
               <option value="restock">Entrada de mercancía (+)</option>
               <option value="adjustment">Ajuste manual (+/-)</option>
@@ -154,7 +179,11 @@
             <button type="button" class="btn btn-gold btn-sm" onclick="openMultiSaleModal()">+ Registrar venta múltiple</button>
           </div>
           <div class="form-grid" style="margin-top:10px;">
-            <select id="saleProd"></select>
+            <div class="autocomplete-wrap">
+              <input type="text" id="saleSearch" placeholder="Buscar producto por SKU, nombre o marca..." autocomplete="off" style="width:100%;" />
+              <div id="saleAutocomplete" class="autocomplete-list hidden"></div>
+              <select id="saleProd" style="width:100%;margin-top:6px;"></select>
+            </div>
             <input type="number" id="saleQty" value="1" min="1" placeholder="Cantidad" />
             <input type="number" step="0.01" id="salePrice" placeholder="Precio unitario real" />
             <input type="text" id="saleCustomer" placeholder="Cliente / vendedor" />
@@ -217,7 +246,7 @@
       </div>
       <div class="field">
         <label for="msNotes">Nota (opcional)</label>
-        <input type="text" id="msNotes" placeholder="Ej. Lote de 7 perfumes distintos" />
+        <input type="text" id="msNotes" placeholder="Ej. Lote de 7 perfumes y accesorios" />
       </div>
 
       <div class="table-wrap" style="margin:12px 0;">
@@ -293,6 +322,23 @@
       preview.src = previewObjectUrl;
       preview.classList.remove("hidden");
     });
+
+    function isPerfumeCategoryId(categoryId) {
+      const cat = allCategories.find(c => c.id === categoryId);
+      if (!cat) return true;
+      const text = `${cat.name || ""} ${cat.slug || ""}`.toLowerCase();
+      return !["bolsa", "bolso", "bag", "lente", "gafa", "glass", "ropa", "clothing", "zapato", "calzado", "accesorio"]
+        .some(h => text.includes(h));
+    }
+
+    function toggleProductCategoryFields() {
+      const catId = document.getElementById("pfCategory").value;
+      const isPerfume = isPerfumeCategoryId(catId);
+      document.getElementById("perfumeFieldsGroup").classList.toggle("hidden", !isPerfume);
+      document.getElementById("nonPerfumeFieldsGroup").classList.toggle("hidden", isPerfume);
+    }
+
+    document.getElementById("pfCategory").addEventListener("change", toggleProductCategoryFields);
 
     function normalizeBrandKey(brandName) {
       return (brandName || "")
@@ -512,9 +558,11 @@
       clearTimeout(brandSkuTimer);
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
-      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume"].forEach(id => document.getElementById(id).value = "");
+      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfSizes","pfColors"]
+        .forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfSku").value = generateNextSkuForBrand("");
       resetProductImageInput();
+      toggleProductCategoryFields();
       document.getElementById("productFormBox").classList.remove("hidden");
     }
 
@@ -536,6 +584,10 @@
       document.getElementById("prodGender").value = p.gender || "";
       document.getElementById("prodConcentration").value = p.concentration || p.type || "";
       document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
+      document.getElementById("pfDimensions").value = Array.isArray(p.dimensions) ? p.dimensions.join(", ") : (p.dimensions || "");
+      document.getElementById("pfSizes").value = Array.isArray(p.sizes) ? p.sizes.join(", ") : (p.sizes || "");
+      document.getElementById("pfColors").value = Array.isArray(p.colors) ? p.colors.join(", ") : (p.colors || "");
+      toggleProductCategoryFields();
       if (p.primary_image_url) {
         const img = document.getElementById("pfPreview");
         img.src = p.primary_image_url;
@@ -557,6 +609,8 @@
     async function saveProduct() {
       const id = document.getElementById("pfId").value;
       const brandVal = document.getElementById("pfBrand").value.trim();
+      const catId = document.getElementById("pfCategory").value;
+      const isPerfume = isPerfumeCategoryId(catId);
       const skuInput = document.getElementById("pfSku");
       let sku = skuInput.value.trim().toUpperCase();
 
@@ -574,14 +628,17 @@
         name: document.getElementById("pfName").value.trim(),
         brand: brandVal,
         collection: document.getElementById("pfCollection").value.trim(),
-        category_id: document.getElementById("pfCategory").value,
+        category_id: catId,
         price_retail: Number(document.getElementById("pfPrice").value || 0),
         cost_unit: Number(document.getElementById("pfCost").value || 0),
         stock: parseInt(document.getElementById("pfStock").value || "0", 10),
         description: document.getElementById("pfDesc").value.trim(),
-        gender: document.getElementById("prodGender").value || null,
-        concentration: document.getElementById("prodConcentration").value || null,
-        volume_ml: Number(document.getElementById("prodVolume").value) || null
+        gender: isPerfume ? (document.getElementById("prodGender").value || null) : null,
+        concentration: isPerfume ? (document.getElementById("prodConcentration").value || null) : null,
+        volume_ml: isPerfume ? (Number(document.getElementById("prodVolume").value) || null) : null,
+        dimensions: !isPerfume ? (document.getElementById("pfDimensions").value.trim() || null) : null,
+        sizes: !isPerfume ? (document.getElementById("pfSizes").value.trim() || null) : null,
+        colors: !isPerfume ? (document.getElementById("pfColors").value.trim() || null) : null
       };
 
       const file = document.getElementById("pfImageFile").files[0];
@@ -650,6 +707,63 @@
       await loadAll();
     }
 
+    /* ===== AUTOCOMPLETADO PARA INVENTARIO Y VENTAS ===== */
+    function bindAutocomplete(inputId, listId, selectId, onSelect) {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+      const select = document.getElementById(selectId);
+      if (!input || !list || !select) return;
+
+      const renderMatches = () => {
+        const q = input.value.trim().toLowerCase();
+        const matches = allProducts.filter(p =>
+          !q ||
+          (p.sku || "").toLowerCase().includes(q) ||
+          (p.name || "").toLowerCase().includes(q) ||
+          (p.brand || "").toLowerCase().includes(q)
+        ).slice(0, 12);
+
+        if (!matches.length) {
+          list.innerHTML = `<div class="autocomplete-item"><span>Sin coincidencias</span></div>`;
+          list.classList.remove("hidden");
+          return;
+        }
+
+        list.innerHTML = matches.map(p => `
+          <button type="button" class="autocomplete-item" data-id="${p.id}">
+            <span><strong>${p.sku || ""}</strong> · ${p.name} <small style="color:var(--muted);">(${p.brand || ""})</small></span>
+            <span>Stock: ${p.stock}</span>
+          </button>
+        `).join("");
+        list.classList.remove("hidden");
+
+        list.querySelectorAll(".autocomplete-item[data-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const prod = allProducts.find(x => x.id === btn.dataset.id);
+            if (!prod) return;
+            select.value = prod.id;
+            input.value = `${prod.sku || ""} - ${prod.name}`;
+            list.classList.add("hidden");
+            if (typeof onSelect === "function") onSelect(prod);
+          });
+        });
+      };
+
+      input.addEventListener("focus", renderMatches);
+      input.addEventListener("input", renderMatches);
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(`#${inputId}`) && !e.target.closest(`#${listId}`)) {
+          list.classList.add("hidden");
+        }
+      });
+    }
+
+    bindAutocomplete("invSearch", "invAutocomplete", "invProd");
+    bindAutocomplete("saleSearch", "saleAutocomplete", "saleProd", (prod) => {
+      const priceEl = document.getElementById("salePrice");
+      if (priceEl && !priceEl.value) priceEl.value = Number(prod.price_retail || 0);
+    });
+
     function renderInventorySelects() {
       const opts = allProducts.map(p => `<option value="${p.id}">${p.sku} - ${p.name} (Stock: ${p.stock})</option>`).join("");
       document.getElementById("invProd").innerHTML = opts;
@@ -700,6 +814,7 @@
       document.getElementById("saleQty").value = "1";
       document.getElementById("salePrice").value = "";
       document.getElementById("saleCustomer").value = "";
+      document.getElementById("saleSearch").value = "";
 
       alert("Venta registrada y stock descontado.");
       await loadAll();
@@ -868,13 +983,18 @@
 
       btn.disabled = true;
       try {
-        const rpcRes = await sb.rpc("create_sale", {
+        const rpcParams = {
           p_customer_name: customerName,
           p_payment_method: paymentMethod,
           p_discount_total: discountTotal,
           p_notes: notes,
           p_items: rows
-        });
+        };
+
+        let rpcRes = await sb.rpc("record_multi_sale", rpcParams);
+        if (rpcRes.error && /function .*record_multi_sale|does not exist/i.test(rpcRes.error.message || "")) {
+          rpcRes = await sb.rpc("create_sale", rpcParams);
+        }
 
         if (rpcRes.error) {
           const snapshots = [];
