@@ -575,6 +575,13 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
   cursor: pointer;
 }
 
+.btn-add-card:disabled {
+  background: var(--border);
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 .qty-stepper {
   width: 100%;
   height: 46px;
@@ -832,7 +839,7 @@ table.pricing-table tbody td {
 }
 
 /* ==========================================================================
-   Nuevas actualizaciones: ficha por categoría, desglose carrito y admin
+   Ficha por categoría, variantes cruzadas, desglose carrito y admin
    ========================================================================== */
 
 /* Ocultar género/ml si una tarjeta o modal no es perfume */
@@ -931,11 +938,29 @@ table.pricing-table tbody td {
   padding: 0;
   cursor: pointer;
   background: var(--surface);
+  position: relative;
 }
 
 .color-swatch.is-active {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+.color-swatch:disabled,
+.color-swatch.is-soldout {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.color-swatch.is-soldout::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 2px;
+  background: var(--danger);
+  transform: rotate(-38deg);
 }
 
 .color-swatch-more {
@@ -946,6 +971,11 @@ table.pricing-table tbody td {
 
 .color-active-label {
   font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.variant-stock-label {
+  font-size: 0.74rem;
   color: var(--muted);
 }
 
@@ -961,6 +991,7 @@ table.pricing-table tbody td {
 .category-eyewear .product-meta-conditional,
 .category-eyewear .color-swatches,
 .category-eyewear .color-active-label,
+.category-eyewear .variant-stock-label,
 .category-eyewear .size-bar {
   display: none !important;
 }
@@ -1024,4 +1055,27 @@ table.pricing-table tbody td {
 
 .autocomplete-item:hover {
   background: var(--surface);
+}
+
+/* Matriz y filas de variantes (talla + color + stock) en admin.html */
+.variant-matrix-box {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.variant-row-grid {
+  display: grid;
+  grid-template-columns: 110px 1fr 64px 100px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .variant-row-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
