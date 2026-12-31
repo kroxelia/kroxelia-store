@@ -919,7 +919,9 @@ table.pricing-table tbody td {
   text-decoration: line-through;
   opacity: 0.45;
   cursor: not-allowed;
+  pointer-events: none;
   background: var(--surface);
+  color: var(--muted);
 }
 
 .color-swatches {
@@ -950,8 +952,10 @@ table.pricing-table tbody td {
 .color-swatch.is-soldout {
   opacity: 0.32;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
+.color-swatch:disabled::after,
 .color-swatch.is-soldout::after {
   content: "";
   position: absolute;
