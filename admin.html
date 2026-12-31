@@ -114,16 +114,16 @@
           <!-- Campos condicionales para Bolsas, Lentes, Ropa y otras categorías -->
           <div id="nonPerfumeFieldsGroup" class="form-grid hidden">
             <div class="field">
-              <label for="pfDimensions">Dimensiones (ej. 30 × 22 × 12 cm)</label>
+              <label for="pfDimensions">Dimensiones / Medidas (ej. 30 × 22 × 12 cm)</label>
               <input id="pfDimensions" placeholder="Ej. 30 x 22 x 12 cm" />
             </div>
             <div class="field">
-              <label for="pfSizes">Tallas / Medidas (separadas por coma)</label>
-              <input id="pfSizes" placeholder="Ej. S, M, L, XL o Única" />
+              <label for="pfColors">Colores (nombre o Nombre:#HEX, separados por coma)</label>
+              <input id="pfColors" placeholder="Ej. Negro:#1A1A1A, Café:#5C3A21, Arena" />
             </div>
             <div class="field">
-              <label for="pfColors">Colores disponibles (separados por coma)</label>
-              <input id="pfColors" placeholder="Ej. Negro, Café, Dorado" />
+              <label for="pfSizeStock">Tallas y stock (ej. XS:0, S:2, M:5, L:0, XL:3)</label>
+              <input id="pfSizeStock" placeholder="Ej. S:2, M:5, L:0 o Única:3" />
             </div>
           </div>
 
@@ -339,6 +339,41 @@
     }
 
     document.getElementById("pfCategory").addEventListener("change", toggleProductCategoryFields);
+
+    function parseSizeStockInput(rawText) {
+      const map = {};
+      const sizes = [];
+      const parts = String(rawText || "")
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      for (const part of parts) {
+        const match = part.match(/^([^:]+):\s*(-?\d+)$/);
+        if (match) {
+          const label = match[1].trim();
+          const qty = Math.max(0, parseInt(match[2], 10));
+          if (label) {
+            map[label] = qty;
+            sizes.push(label);
+          }
+        } else {
+          sizes.push(part);
+        }
+      }
+      return { sizeStock: map, sizesText: sizes.join(", ") };
+    }
+
+    function formatSizeStockForInput(product) {
+      const ss = product?.size_stock;
+      if (ss && typeof ss === "object" && !Array.isArray(ss)) {
+        const entries = Object.entries(ss);
+        if (entries.length) {
+          return entries.map(([k, v]) => `${k}:${Number(v || 0)}`).join(", ");
+        }
+      }
+      return Array.isArray(product?.sizes) ? product.sizes.join(", ") : (product?.sizes || "");
+    }
 
     function normalizeBrandKey(brandName) {
       return (brandName || "")
@@ -558,7 +593,7 @@
       clearTimeout(brandSkuTimer);
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
-      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfSizes","pfColors"]
+      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfColors","pfSizeStock"]
         .forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfSku").value = generateNextSkuForBrand("");
       resetProductImageInput();
@@ -585,8 +620,8 @@
       document.getElementById("prodConcentration").value = p.concentration || p.type || "";
       document.getElementById("prodVolume").value = p.volume_ml ?? p.capacity ?? "";
       document.getElementById("pfDimensions").value = Array.isArray(p.dimensions) ? p.dimensions.join(", ") : (p.dimensions || "");
-      document.getElementById("pfSizes").value = Array.isArray(p.sizes) ? p.sizes.join(", ") : (p.sizes || "");
       document.getElementById("pfColors").value = Array.isArray(p.colors) ? p.colors.join(", ") : (p.colors || "");
+      document.getElementById("pfSizeStock").value = formatSizeStockForInput(p);
       toggleProductCategoryFields();
       if (p.primary_image_url) {
         const img = document.getElementById("pfPreview");
@@ -623,6 +658,8 @@
         skuInput.value = sku;
       }
 
+      const parsedSizes = parseSizeStockInput(document.getElementById("pfSizeStock").value);
+
       const payload = {
         sku,
         name: document.getElementById("pfName").value.trim(),
@@ -637,8 +674,9 @@
         concentration: isPerfume ? (document.getElementById("prodConcentration").value || null) : null,
         volume_ml: isPerfume ? (Number(document.getElementById("prodVolume").value) || null) : null,
         dimensions: !isPerfume ? (document.getElementById("pfDimensions").value.trim() || null) : null,
-        sizes: !isPerfume ? (document.getElementById("pfSizes").value.trim() || null) : null,
-        colors: !isPerfume ? (document.getElementById("pfColors").value.trim() || null) : null
+        colors: !isPerfume ? (document.getElementById("pfColors").value.trim() || null) : null,
+        sizes: !isPerfume ? (parsedSizes.sizesText || null) : null,
+        size_stock: !isPerfume ? parsedSizes.sizeStock : {}
       };
 
       const file = document.getElementById("pfImageFile").files[0];
