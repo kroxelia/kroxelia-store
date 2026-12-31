@@ -482,6 +482,7 @@ footer { background: var(--surface); border-top: 1px solid var(--border); paddin
   font-weight: 700;
   letter-spacing: 0.14em;
   text-align: center;
+  z-index: 2;
 }
 
 .product-card__body {
@@ -852,6 +853,116 @@ table.pricing-table tbody td {
 .product-meta-line strong {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Variantes por categoría: Ropa (tallas tachadas + swatches), Bolsas y Lentes */
+.size-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.product-card:hover .size-bar,
+.product-card:focus-within .size-bar,
+.product-card.has-selected-size .size-bar {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .size-bar {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.size-chip {
+  min-width: 30px;
+  padding: 3px 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.size-chip.is-selected {
+  background: var(--text);
+  color: #fff;
+  border-color: var(--text);
+}
+
+.size-chip:disabled,
+.size-chip.is-soldout {
+  text-decoration: line-through;
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--surface);
+}
+
+.color-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.color-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(26, 26, 26, 0.35);
+  padding: 0;
+  cursor: pointer;
+  background: var(--surface);
+}
+
+.color-swatch.is-active {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.color-swatch-more {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.color-active-label {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* Bolsas: nunca mostrar género ni ml */
+.category-bag .product-card__gender,
+.category-bag .product-card__ml {
+  display: none !important;
+}
+
+/* Lentes: mantener ficha compacta sin extras */
+.category-eyewear .product-card__gender,
+.category-eyewear .product-card__ml,
+.category-eyewear .product-meta-conditional,
+.category-eyewear .color-swatches,
+.category-eyewear .color-active-label,
+.category-eyewear .size-bar {
+  display: none !important;
 }
 
 /* Desglose del carrito (perfumes + envío vs no-perfumes sin envío) */
