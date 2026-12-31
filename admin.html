@@ -112,18 +112,36 @@
           </div>
 
           <!-- Campos condicionales para Bolsas, Lentes, Ropa y otras categorías -->
-          <div id="nonPerfumeFieldsGroup" class="form-grid hidden">
-            <div class="field">
-              <label for="pfDimensions">Dimensiones / Medidas (ej. 30 × 22 × 12 cm)</label>
-              <input id="pfDimensions" placeholder="Ej. 30 x 22 x 12 cm" />
+          <div id="nonPerfumeFieldsGroup" class="hidden">
+            <div class="form-grid">
+              <div class="field">
+                <label for="pfDimensions">Dimensiones / Medidas (ej. 30 × 22 × 12 cm)</label>
+                <input id="pfDimensions" placeholder="Ej. 30 x 22 x 12 cm" />
+              </div>
+              <div class="field">
+                <label for="pfColors">Colores (nombre o Nombre:#HEX, separados por coma)</label>
+                <input id="pfColors" placeholder="Ej. Negro:#1A1A1A, Café:#5C3A21, Arena" />
+              </div>
+              <div class="field">
+                <label for="pfSizeStock">Tallas y stock respaldo (ej. XS:0, S:2, M:5, L:0)</label>
+                <input id="pfSizeStock" placeholder="Ej. S:2, M:5, L:0 o Única:3" />
+              </div>
             </div>
-            <div class="field">
-              <label for="pfColors">Colores (nombre o Nombre:#HEX, separados por coma)</label>
-              <input id="pfColors" placeholder="Ej. Negro:#1A1A1A, Café:#5C3A21, Arena" />
-            </div>
-            <div class="field">
-              <label for="pfSizeStock">Tallas y stock (ej. XS:0, S:2, M:5, L:0, XL:3)</label>
-              <input id="pfSizeStock" placeholder="Ej. S:2, M:5, L:0 o Única:3" />
+
+            <!-- Matriz e inventario real por variante (talla + color + stock) -->
+            <div class="variant-matrix-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <strong>Variantes por prenda (Talla + Color + Stock)</strong>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="generateVariantMatrix()">Generar matriz</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="addVariantEditorRow()">+ Fila</button>
+                </div>
+              </div>
+              <div class="form-grid" style="margin-bottom:8px;">
+                <input id="vmSizesInput" placeholder="Tallas matriz (ej. S, M, L, XL)" />
+                <input id="vmColorsInput" placeholder="Colores matriz (ej. Negro:#1A1A1A, Blanco:#F5F5F5)" />
+              </div>
+              <div id="variantRowsContainer"></div>
             </div>
           </div>
 
@@ -158,6 +176,7 @@
               <input type="text" id="invSearch" placeholder="Buscar producto por SKU, nombre o marca..." autocomplete="off" style="width:100%;" />
               <div id="invAutocomplete" class="autocomplete-list hidden"></div>
               <select id="invProd" style="width:100%;margin-top:6px;"></select>
+              <select id="invVariant" style="width:100%;margin-top:6px;"></select>
             </div>
             <select id="invType">
               <option value="restock">Entrada de mercancía (+)</option>
@@ -219,7 +238,7 @@
 
   <!-- MODAL VENTA MÚLTIPLE -->
   <div id="multiSaleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Registrar venta múltiple">
-    <div class="modal" style="max-width:920px;">
+    <div class="modal" style="max-width:960px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
         <h2>Registrar venta múltiple</h2>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeMultiSaleModal()">Cerrar</button>
@@ -246,7 +265,7 @@
       </div>
       <div class="field">
         <label for="msNotes">Nota (opcional)</label>
-        <input type="text" id="msNotes" placeholder="Ej. Lote de 7 perfumes y accesorios" />
+        <input type="text" id="msNotes" placeholder="Ej. Lote de 7 perfumes y prendas" />
       </div>
 
       <div class="table-wrap" style="margin:12px 0;">
@@ -254,10 +273,11 @@
           <thead>
             <tr>
               <th>Producto (stock y categoría)</th>
-              <th style="width:105px;">Cantidad</th>
-              <th style="width:130px;">Precio unit.</th>
-              <th style="width:115px;">Subtotal</th>
-              <th style="width:165px;">Acciones</th>
+              <th style="width:190px;">Variante (Talla / Color)</th>
+              <th style="width:95px;">Cantidad</th>
+              <th style="width:120px;">Precio unit.</th>
+              <th style="width:110px;">Subtotal</th>
+              <th style="width:155px;">Acciones</th>
             </tr>
           </thead>
           <tbody id="multiSaleRows"></tbody>
@@ -286,15 +306,16 @@
     const money = n => "$" + Number(n || 0).toFixed(2);
     const SKU_PAD = 4;
 
-    const BRAND_PREFIX_OVERRIDES = {
-      // "CAROLINAHERRERA": "CH",
-      // "CARTIER": "CRT"
-    };
+    const BRAND_PREFIX_OVERRIDES = {};
 
-    let allProducts = [], allCategories = [], allSales = [], settings = {};
+    let allProducts = [], allCategories = [], allSales = [], allVariants = [], settings = {};
     let brandPrefixMap = new Map();
     let brandSkuTimer;
     let previewObjectUrl = null;
+
+    function getProductVariants(productId) {
+      return allVariants.filter(v => v.product_id === productId && v.is_active !== false);
+    }
 
     function resetProductImageInput() {
       const fileInput = document.getElementById("pfImageFile");
@@ -340,6 +361,110 @@
 
     document.getElementById("pfCategory").addEventListener("change", toggleProductCategoryFields);
 
+    /* ===== EDITOR DE VARIANTES (TALLA + COLOR + STOCK) ===== */
+    function renderVariantEditorRows(rows = []) {
+      const wrap = document.getElementById("variantRowsContainer");
+      if (!wrap) return;
+      wrap.innerHTML = "";
+      const list = rows.length ? rows : [{ size: "S", color: "Negro", color_hex: "#1A1A1A", stock: 0 }];
+      list.forEach(r => addVariantEditorRow(r));
+      syncTotalStockFromVariantEditor();
+    }
+
+    function addVariantEditorRow(seed = {}) {
+      const wrap = document.getElementById("variantRowsContainer");
+      const row = document.createElement("div");
+      row.className = "variant-row-grid";
+      row.innerHTML = `
+        <input type="text" class="vr-size" placeholder="Talla (S, M, L)" value="${seed.size || ""}" />
+        <input type="text" class="vr-color" placeholder="Color (Negro)" value="${seed.color || ""}" />
+        <input type="color" class="vr-hex" value="${seed.color_hex || "#1A1A1A"}" style="height:38px;padding:2px;" />
+        <input type="number" class="vr-stock" min="0" step="1" placeholder="Stock" value="${Number(seed.stock ?? 0)}" />
+        <button type="button" class="btn btn-danger btn-sm vr-del">✕</button>
+      `;
+      row.querySelector(".vr-stock").addEventListener("input", syncTotalStockFromVariantEditor);
+      row.querySelector(".vr-del").addEventListener("click", () => {
+        row.remove();
+        syncTotalStockFromVariantEditor();
+      });
+      wrap.appendChild(row);
+      syncTotalStockFromVariantEditor();
+    }
+
+    function generateVariantMatrix() {
+      const sizes = (document.getElementById("vmSizesInput").value || "")
+        .split(",").map(s => s.trim()).filter(Boolean);
+      const colors = (document.getElementById("vmColorsInput").value || "")
+        .split(",").map(s => s.trim()).filter(Boolean).map(entry => {
+          const [name, hex] = entry.split(":").map(x => x.trim());
+          return { name, hex: hex || "#1A1A1A" };
+        });
+
+      if (!sizes.length || !colors.length) {
+        return alert("Ingresa al menos una talla y un color para generar la matriz.");
+      }
+
+      const existing = collectVariantEditorRows();
+      const matrix = [];
+      for (const size of sizes) {
+        for (const c of colors) {
+          const match = existing.find(
+            x => x.size.toLowerCase() === size.toLowerCase() && x.color.toLowerCase() === c.name.toLowerCase()
+          );
+          matrix.push({
+            size,
+            color: c.name,
+            color_hex: match?.color_hex || c.hex,
+            stock: match ? Number(match.stock || 0) : 0
+          });
+        }
+      }
+      renderVariantEditorRows(matrix);
+    }
+
+    function collectVariantEditorRows() {
+      return [...document.querySelectorAll("#variantRowsContainer .variant-row-grid")].map(row => ({
+        size: row.querySelector(".vr-size").value.trim(),
+        color: row.querySelector(".vr-color").value.trim(),
+        color_hex: row.querySelector(".vr-hex").value || "#1A1A1A",
+        stock: Math.max(0, parseInt(row.querySelector(".vr-stock").value || "0", 10))
+      })).filter(r => r.size || r.color);
+    }
+
+    function syncTotalStockFromVariantEditor() {
+      const rows = collectVariantEditorRows();
+      if (!rows.length) return;
+      const total = rows.reduce((s, r) => s + Number(r.stock || 0), 0);
+      const stockInput = document.getElementById("pfStock");
+      if (stockInput) stockInput.value = String(total);
+    }
+
+    async function saveProductVariants(productId, rows) {
+      const { error: delErr } = await sb.from("product_variants").delete().eq("product_id", productId);
+      if (delErr && !/does not exist|relation .*product_variants/i.test(delErr.message || "")) {
+        throw delErr;
+      }
+      if (!rows.length) return;
+
+      const dedup = new Map();
+      for (const r of rows) {
+        const key = `${r.size.toLowerCase()}::${r.color.toLowerCase()}`;
+        dedup.set(key, {
+          product_id: productId,
+          size: r.size,
+          color: r.color,
+          color_hex: r.color_hex,
+          stock: Math.max(0, Number(r.stock || 0)),
+          is_active: true
+        });
+      }
+      const payload = [...dedup.values()];
+      const { error } = await sb.from("product_variants").insert(payload);
+      if (error && !/does not exist|relation .*product_variants/i.test(error.message || "")) {
+        throw error;
+      }
+    }
+
     function parseSizeStockInput(rawText) {
       const map = {};
       const sizes = [];
@@ -375,6 +500,7 @@
       return Array.isArray(product?.sizes) ? product.sizes.join(", ") : (product?.sizes || "");
     }
 
+    /* ===== SKU AUTOMÁTICO POR MARCA ===== */
     function normalizeBrandKey(brandName) {
       return (brandName || "")
         .normalize("NFD")
@@ -386,7 +512,6 @@
     function buildBrandPrefixMap(products) {
       const map = new Map();
       const usedPrefixes = new Set();
-
       const sorted = [...(products || [])].sort((a, b) =>
         String(a.created_at || "").localeCompare(String(b.created_at || ""))
       );
@@ -403,22 +528,16 @@
 
       for (const p of sorted) {
         const key = normalizeBrandKey(p.brand);
-        if (key && !map.has(key)) {
-          resolvePrefixForBrand(p.brand, map, usedPrefixes);
-        }
+        if (key && !map.has(key)) resolvePrefixForBrand(p.brand, map, usedPrefixes);
       }
-
       brandPrefixMap = map;
     }
 
     function resolvePrefixForBrand(brandName, map = brandPrefixMap, usedPrefixes = null) {
       const key = normalizeBrandKey(brandName);
       if (!key) return "GEN";
-
       if (map.has(key)) return map.get(key);
-
       const used = usedPrefixes || new Set(map.values());
-
       if (BRAND_PREFIX_OVERRIDES[key]) {
         const forced = normalizeBrandKey(BRAND_PREFIX_OVERRIDES[key]);
         if (forced && !used.has(forced)) {
@@ -427,21 +546,17 @@
           return forced;
         }
       }
-
       const consonants = key.replace(/[AEIOU]/g, "");
+      const base3 = key.slice(0, 3).padEnd(3, "X");
       const candidates = [
-        key.slice(0, 3).padEnd(3, "X"),
+        base3,
         key.slice(0, 4).padEnd(4, "X"),
         consonants.slice(0, 3).padEnd(3, "X"),
         consonants.slice(0, 4).padEnd(4, "X")
       ];
-
-      const base3 = key.slice(0, 3).padEnd(3, "X");
       for (let i = 2; i <= 99; i++) {
-        candidates.push(`${base3.slice(0, 2)}${i}`);
-        candidates.push(`${base3}${i}`);
+        candidates.push(`${base3.slice(0, 2)}${i}`, `${base3}${i}`);
       }
-
       for (const cand of candidates) {
         if (!used.has(cand)) {
           map.set(key, cand);
@@ -449,7 +564,6 @@
           return cand;
         }
       }
-
       return base3;
     }
 
@@ -463,10 +577,8 @@
         ...allProducts.map(p => (p.sku || "").trim().toUpperCase()),
         ...Array.from(reservedSkus).map(s => String(s).trim().toUpperCase())
       ]);
-
       const brandPattern = new RegExp(`^${prefix}-(\\d+)$`);
       let maxNum = 0;
-
       for (const sku of existing) {
         const match = sku.match(brandPattern);
         if (match) {
@@ -474,7 +586,6 @@
           if (!Number.isNaN(num) && num > maxNum) maxNum = num;
         }
       }
-
       let candidateNum = maxNum + 1;
       let candidate = `${prefix}-${String(candidateNum).padStart(SKU_PAD, "0")}`;
       while (existing.has(candidate)) {
@@ -489,8 +600,7 @@
       if (isEditing) return;
       clearTimeout(brandSkuTimer);
       brandSkuTimer = setTimeout(() => {
-        const brandVal = document.getElementById("pfBrand").value;
-        document.getElementById("pfSku").value = generateNextSkuForBrand(brandVal);
+        document.getElementById("pfSku").value = generateNextSkuForBrand(document.getElementById("pfBrand").value);
       }, 250);
     });
 
@@ -525,10 +635,11 @@
     }
 
     async function loadAll() {
-      const [prodsRes, catsRes, salesRes, stRes] = await Promise.all([
+      const [prodsRes, catsRes, salesRes, varsRes, stRes] = await Promise.all([
         sb.from("products").select("*").order("created_at", { ascending: false }),
         sb.from("categories").select("*").order("sort_order"),
         sb.from("sales").select("*").order("created_at", { ascending: false }),
+        sb.from("product_variants").select("*").order("size"),
         sb.from("store_settings").select("*").eq("id", 1).maybeSingle()
       ]);
 
@@ -541,7 +652,9 @@
       buildBrandPrefixMap(allProducts);
       allCategories = catsRes.data || [];
       allSales = salesRes.data || [];
+      allVariants = varsRes.error ? [] : (varsRes.data || []);
       settings = stRes.data || {};
+
       renderDashboard();
       renderProductsTable();
       renderCategoriesTable();
@@ -554,7 +667,7 @@
     function renderDashboard() {
       const activeProds = allProducts.filter(p => p.is_active);
       const outStock = allProducts.filter(p => p.stock === 0).length;
-      const totalUnits = allProducts.reduce((s, p) => s + p.stock, 0);
+      const totalUnits = allProducts.reduce((s, p) => s + Number(p.stock || 0), 0);
       const completed = allSales.filter(s => s.status === "completed");
       const gross = completed.reduce((s, x) => s + Number(x.gross_total || 0), 0);
       const profit = completed.reduce((s, x) => s + Number(x.profit_total || 0), 0);
@@ -574,28 +687,32 @@
       document.getElementById("pfCategory").innerHTML = allCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
       document.getElementById("productsTable").innerHTML = `
         <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Stock</th><th>Acciones</th></tr></thead>
-        <tbody>${allProducts.map(p => `
-          <tr>
-            <td>${p.sku}</td>
-            <td><strong>${p.name}</strong><br/><small>${p.brand}</small></td>
-            <td>${catMap[p.category_id] || ""}</td>
-            <td>${money(p.price_retail)}</td>
-            <td>${money(p.cost_unit)}</td>
-            <td>${p.stock}</td>
-            <td>
-              <button class="btn btn-outline btn-sm" onclick="editProduct('${p.id}')">Editar</button>
-              <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button>
-            </td>
-          </tr>`).join("")}</tbody>`;
+        <tbody>${allProducts.map(p => {
+          const vCount = getProductVariants(p.id).length;
+          return `
+            <tr>
+              <td>${p.sku}</td>
+              <td><strong>${p.name}</strong><br/><small>${p.brand}${vCount ? ` · ${vCount} variantes` : ""}</small></td>
+              <td>${catMap[p.category_id] || ""}</td>
+              <td>${money(p.price_retail)}</td>
+              <td>${money(p.cost_unit)}</td>
+              <td>${p.stock}</td>
+              <td>
+                <button class="btn btn-outline btn-sm" onclick="editProduct('${p.id}')">Editar</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Eliminar</button>
+              </td>
+            </tr>`;
+        }).join("")}</tbody>`;
     }
 
     function openProductForm() {
       clearTimeout(brandSkuTimer);
       document.getElementById("pfId").value = "";
       document.getElementById("pfTitle").textContent = "Nuevo producto";
-      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfColors","pfSizeStock"]
+      ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfColors","pfSizeStock","vmSizesInput","vmColorsInput"]
         .forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfSku").value = generateNextSkuForBrand("");
+      renderVariantEditorRows([]);
       resetProductImageInput();
       toggleProductCategoryFields();
       document.getElementById("productFormBox").classList.remove("hidden");
@@ -622,7 +739,11 @@
       document.getElementById("pfDimensions").value = Array.isArray(p.dimensions) ? p.dimensions.join(", ") : (p.dimensions || "");
       document.getElementById("pfColors").value = Array.isArray(p.colors) ? p.colors.join(", ") : (p.colors || "");
       document.getElementById("pfSizeStock").value = formatSizeStockForInput(p);
+
+      const vars = getProductVariants(p.id);
+      if (vars.length) renderVariantEditorRows(vars);
       toggleProductCategoryFields();
+
       if (p.primary_image_url) {
         const img = document.getElementById("pfPreview");
         img.src = p.primary_image_url;
@@ -658,7 +779,11 @@
         skuInput.value = sku;
       }
 
+      const variantRows = !isPerfume ? collectVariantEditorRows() : [];
       const parsedSizes = parseSizeStockInput(document.getElementById("pfSizeStock").value);
+      const computedStock = variantRows.length
+        ? variantRows.reduce((s, r) => s + Number(r.stock || 0), 0)
+        : parseInt(document.getElementById("pfStock").value || "0", 10);
 
       const payload = {
         sku,
@@ -668,7 +793,7 @@
         category_id: catId,
         price_retail: Number(document.getElementById("pfPrice").value || 0),
         cost_unit: Number(document.getElementById("pfCost").value || 0),
-        stock: parseInt(document.getElementById("pfStock").value || "0", 10),
+        stock: computedStock,
         description: document.getElementById("pfDesc").value.trim(),
         gender: isPerfume ? (document.getElementById("prodGender").value || null) : null,
         concentration: isPerfume ? (document.getElementById("prodConcentration").value || null) : null,
@@ -689,23 +814,33 @@
         payload.primary_image_url = pub.publicUrl;
       }
 
-      let res;
+      let savedId = id;
       if (id) {
-        res = await sb.from("products").update(payload).eq("id", id);
+        const { error } = await sb.from("products").update(payload).eq("id", id);
+        if (error) return alert(error.message);
       } else {
         const triedSkus = new Set([payload.sku]);
-        res = await sb.from("products").insert(payload);
+        let res = await sb.from("products").insert(payload).select("id").single();
         let retries = 0;
         while (res.error && /duplicate|unique/i.test(res.error.message || "") && retries < 5) {
           payload.sku = generateNextSkuForBrand(brandVal, triedSkus);
           triedSkus.add(payload.sku);
           skuInput.value = payload.sku;
-          res = await sb.from("products").insert(payload);
+          res = await sb.from("products").insert(payload).select("id").single();
           retries += 1;
+        }
+        if (res.error) return alert(res.error.message);
+        savedId = res.data?.id;
+      }
+
+      if (!isPerfume && savedId) {
+        try {
+          await saveProductVariants(savedId, variantRows);
+        } catch (vErr) {
+          return alert("Producto guardado, pero hubo error en variantes: " + vErr.message);
         }
       }
 
-      if (res.error) return alert(res.error.message);
       resetProductImageInput();
       document.getElementById("productFormBox").classList.add("hidden");
       await loadAll();
@@ -796,28 +931,77 @@
       });
     }
 
-    bindAutocomplete("invSearch", "invAutocomplete", "invProd");
+    bindAutocomplete("invSearch", "invAutocomplete", "invProd", (prod) => populateInventoryVariants(prod.id));
     bindAutocomplete("saleSearch", "saleAutocomplete", "saleProd", (prod) => {
       const priceEl = document.getElementById("salePrice");
       if (priceEl && !priceEl.value) priceEl.value = Number(prod.price_retail || 0);
     });
 
+    function populateInventoryVariants(productId) {
+      const sel = document.getElementById("invVariant");
+      if (!sel) return;
+      const vars = getProductVariants(productId);
+      if (!vars.length) {
+        sel.innerHTML = `<option value="">Producto global (sin variantes)</option>`;
+        return;
+      }
+      sel.innerHTML = `<option value="">Producto completo (suma)</option>` + vars.map(v =>
+        `<option value="${v.id}">${v.size || "-"} / ${v.color || "-"} (Stock: ${v.stock})</option>`
+      ).join("");
+    }
+
     function renderInventorySelects() {
       const opts = allProducts.map(p => `<option value="${p.id}">${p.sku} - ${p.name} (Stock: ${p.stock})</option>`).join("");
-      document.getElementById("invProd").innerHTML = opts;
+      const invProdEl = document.getElementById("invProd");
+      invProdEl.innerHTML = opts;
+      invProdEl.onchange = () => populateInventoryVariants(invProdEl.value);
+      populateInventoryVariants(invProdEl.value);
+
       document.getElementById("saleProd").innerHTML = opts;
       document.getElementById("inventoryTable").innerHTML = `
-        <thead><tr><th>SKU</th><th>Producto</th><th>Stock</th><th>Costo Unit.</th><th>Valor Inventario</th></tr></thead>
-        <tbody>${allProducts.map(p => `
-          <tr><td>${p.sku}</td><td>${p.name}</td><td>${p.stock}</td><td>${money(p.cost_unit)}</td><td>${money(p.stock * p.cost_unit)}</td></tr>`).join("")}</tbody>`;
+        <thead><tr><th>SKU</th><th>Producto</th><th>Variantes</th><th>Stock</th><th>Costo Unit.</th><th>Valor Inventario</th></tr></thead>
+        <tbody>${allProducts.map(p => {
+          const vars = getProductVariants(p.id);
+          const vText = vars.length
+            ? vars.map(v => `${v.size}/${v.color}: ${v.stock}`).join(", ")
+            : "—";
+          return `
+            <tr>
+              <td>${p.sku}</td>
+              <td>${p.name}</td>
+              <td><small>${vText}</small></td>
+              <td>${p.stock}</td>
+              <td>${money(p.cost_unit)}</td>
+              <td>${money(p.stock * p.cost_unit)}</td>
+            </tr>`;
+        }).join("")}</tbody>`;
     }
 
     async function applyInventoryMove() {
+      const prodId = document.getElementById("invProd").value;
+      const variantId = document.getElementById("invVariant").value;
+      const type = document.getElementById("invType").value;
+      const qtyChange = parseInt(document.getElementById("invQty").value || "0", 10);
+      const note = document.getElementById("invNote").value.trim();
+
+      if (!prodId || !qtyChange) return alert("Selecciona un producto y una cantidad distinta de 0.");
+
+      if (variantId) {
+        const variant = allVariants.find(v => v.id === variantId);
+        if (!variant) return alert("Variante no encontrada.");
+        const nextStock = Math.max(0, Number(variant.stock || 0) + qtyChange);
+        const { error } = await sb.from("product_variants").update({ stock: nextStock, updated_at: new Date().toISOString() }).eq("id", variantId);
+        if (error) return alert(error.message);
+        alert(`Variante actualizada (${variant.size}/${variant.color}: ${nextStock}).`);
+        await loadAll();
+        return;
+      }
+
       const { error } = await sb.rpc("record_inventory_movement", {
-        p_product_id: document.getElementById("invProd").value,
-        p_type: document.getElementById("invType").value,
-        p_qty_change: parseInt(document.getElementById("invQty").value || "0", 10),
-        p_note: document.getElementById("invNote").value.trim()
+        p_product_id: prodId,
+        p_type: type,
+        p_qty_change: qtyChange,
+        p_note: note
       });
       if (error) return alert(error.message);
       alert("Inventario actualizado.");
@@ -859,7 +1043,7 @@
       showTab("sales");
     }
 
-    /* ===== VENTA MÚLTIPLE ===== */
+    /* ===== VENTA MÚLTIPLE POR VARIANTE ===== */
     function buildMultiSaleProductOptions(selectedId = "") {
       const catMap = Object.fromEntries(allCategories.map(c => [c.id, c.name]));
       return `<option value="">Selecciona un producto...</option>` + allProducts.map(p => {
@@ -870,10 +1054,23 @@
       }).join("");
     }
 
+    function buildMultiSaleVariantOptions(productId, selectedVariantId = "") {
+      const vars = getProductVariants(productId);
+      if (!vars.length) return `<option value="">Estándar / Sin variantes</option>`;
+      return vars.map(v => {
+        const sel = v.id === selectedVariantId ? "selected" : "";
+        return `<option value="${v.id}" ${sel}>${v.size || "-"} / ${v.color || "-"} (Stock: ${v.stock})</option>`;
+      }).join("");
+    }
+
     function refreshMultiSaleSelects() {
-      document.querySelectorAll("#multiSaleRows select.ms-product").forEach(sel => {
-        const curr = sel.value;
-        sel.innerHTML = buildMultiSaleProductOptions(curr);
+      document.querySelectorAll("#multiSaleRows tr").forEach(tr => {
+        const sel = tr.querySelector("select.ms-product");
+        const vSel = tr.querySelector("select.ms-variant");
+        const currProd = sel.value;
+        const currVar = vSel.value;
+        sel.innerHTML = buildMultiSaleProductOptions(currProd);
+        vSel.innerHTML = buildMultiSaleVariantOptions(currProd, currVar);
       });
     }
 
@@ -896,14 +1093,20 @@
     function addMultiSaleRow(seed = {}) {
       const tbody = document.getElementById("multiSaleRows");
       const tr = document.createElement("tr");
-      const prod = allProducts.find(p => p.id === seed.product_id);
+      const prodId = seed.product_id || "";
+      const prod = allProducts.find(p => p.id === prodId);
       const unitPrice = seed.unit_price ?? prod?.price_retail ?? 0;
       const qty = Math.max(1, parseInt(seed.qty || "1", 10));
 
       tr.innerHTML = `
         <td>
           <select class="ms-product" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;">
-            ${buildMultiSaleProductOptions(seed.product_id || "")}
+            ${buildMultiSaleProductOptions(prodId)}
+          </select>
+        </td>
+        <td>
+          <select class="ms-variant" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;">
+            ${buildMultiSaleVariantOptions(prodId, seed.variant_id || "")}
           </select>
         </td>
         <td>
@@ -922,16 +1125,19 @@
       `;
 
       const sel = tr.querySelector(".ms-product");
+      const vSel = tr.querySelector(".ms-variant");
       const qtyEl = tr.querySelector(".ms-qty");
       const priceEl = tr.querySelector(".ms-price");
 
       sel.addEventListener("change", () => {
+        vSel.innerHTML = buildMultiSaleVariantOptions(sel.value);
         const found = allProducts.find(p => p.id === sel.value);
         if (found && Number(priceEl.value || 0) === 0) {
           priceEl.value = Number(found.price_retail || 0);
         }
         recalcMultiSaleTotals();
       });
+      vSel.addEventListener("change", recalcMultiSaleTotals);
       qtyEl.addEventListener("input", recalcMultiSaleTotals);
       priceEl.addEventListener("input", recalcMultiSaleTotals);
       document.getElementById("msDiscount").addEventListener("input", recalcMultiSaleTotals);
@@ -939,6 +1145,7 @@
       tr.querySelector(".ms-dup").addEventListener("click", () => {
         addMultiSaleRow({
           product_id: sel.value,
+          variant_id: vSel.value,
           qty: parseInt(qtyEl.value || "1", 10),
           unit_price: Number(priceEl.value || 0)
         });
@@ -955,11 +1162,19 @@
     }
 
     function collectMultiSaleRows() {
-      return [...document.querySelectorAll("#multiSaleRows tr")].map(tr => ({
-        product_id: tr.querySelector(".ms-product").value,
-        qty: parseInt(tr.querySelector(".ms-qty").value || "0", 10),
-        unit_price: Number(tr.querySelector(".ms-price").value || 0)
-      }));
+      return [...document.querySelectorAll("#multiSaleRows tr")].map(tr => {
+        const product_id = tr.querySelector(".ms-product").value;
+        const variant_id = tr.querySelector(".ms-variant").value || null;
+        const vObj = variant_id ? allVariants.find(v => v.id === variant_id) : null;
+        return {
+          product_id,
+          variant_id,
+          size: vObj?.size || "",
+          color: vObj?.color || "",
+          qty: parseInt(tr.querySelector(".ms-qty").value || "0", 10),
+          unit_price: Number(tr.querySelector(".ms-price").value || 0)
+        };
+      });
     }
 
     function recalcMultiSaleTotals() {
@@ -983,14 +1198,31 @@
 
     function validateMultiSale(rows) {
       if (!rows.length) return "Agrega al menos un producto.";
-      const demand = new Map();
+      const varDemand = new Map();
+      const prodDemand = new Map();
+
       for (const r of rows) {
         if (!r.product_id || Number.isNaN(r.qty) || r.qty <= 0) {
           return "Selecciona un producto y una cantidad mayor a 0 en todas las filas.";
         }
-        demand.set(r.product_id, (demand.get(r.product_id) || 0) + r.qty);
+        const pVars = getProductVariants(r.product_id);
+        if (pVars.length) {
+          if (!r.variant_id) return "Selecciona una variante (talla/color) para la prenda.";
+          varDemand.set(r.variant_id, (varDemand.get(r.variant_id) || 0) + r.qty);
+        } else {
+          prodDemand.set(r.product_id, (prodDemand.get(r.product_id) || 0) + r.qty);
+        }
       }
-      for (const [prodId, reqQty] of demand.entries()) {
+
+      for (const [varId, reqQty] of varDemand.entries()) {
+        const vObj = allVariants.find(v => v.id === varId);
+        const avail = Number(vObj?.stock ?? 0);
+        if (!vObj || reqQty > avail) {
+          return `Stock insuficiente en variante ${vObj?.size || ""}/${vObj?.color || ""} (disponible: ${avail}, solicitado: ${reqQty}).`;
+        }
+      }
+
+      for (const [prodId, reqQty] of prodDemand.entries()) {
         const prod = allProducts.find(p => p.id === prodId);
         const avail = Number(prod?.stock ?? 0);
         if (!prod || reqQty > avail) {
@@ -1035,25 +1267,31 @@
         }
 
         if (rpcRes.error) {
-          const snapshots = [];
-          const demand = new Map();
-          for (const r of rows) {
-            demand.set(r.product_id, (demand.get(r.product_id) || 0) + r.qty);
-          }
-
+          const varSnapshots = [];
+          const prodSnapshots = [];
           try {
-            for (const [prodId, qty] of demand.entries()) {
-              const prod = allProducts.find(p => p.id === prodId);
-              const prevStock = Number(prod?.stock ?? 0);
-              const nextStock = prevStock - qty;
-              snapshots.push({ id: prodId, prevStock });
-
-              const { error: updErr } = await sb
-                .from("products")
-                .update({ stock: nextStock })
-                .eq("id", prodId)
-                .gte("stock", qty);
-              if (updErr) throw updErr;
+            for (const r of rows) {
+              if (r.variant_id) {
+                const vObj = allVariants.find(v => v.id === r.variant_id);
+                const prev = Number(vObj?.stock ?? 0);
+                varSnapshots.push({ id: r.variant_id, prev });
+                const { error: vErr } = await sb
+                  .from("product_variants")
+                  .update({ stock: prev - r.qty, updated_at: new Date().toISOString() })
+                  .eq("id", r.variant_id)
+                  .gte("stock", r.qty);
+                if (vErr) throw vErr;
+              } else {
+                const prod = allProducts.find(p => p.id === r.product_id);
+                const prev = Number(prod?.stock ?? 0);
+                prodSnapshots.push({ id: r.product_id, prev });
+                const { error: pErr } = await sb
+                  .from("products")
+                  .update({ stock: prev - r.qty })
+                  .eq("id", r.product_id)
+                  .gte("stock", r.qty);
+                if (pErr) throw pErr;
+              }
             }
 
             const subtotal = rows.reduce((s, r) => s + r.qty * r.unit_price, 0);
@@ -1075,8 +1313,11 @@
             });
             if (insErr) throw insErr;
           } catch (fallbackErr) {
-            for (const snap of snapshots) {
-              await sb.from("products").update({ stock: snap.prevStock }).eq("id", snap.id);
+            for (const snap of varSnapshots) {
+              await sb.from("product_variants").update({ stock: snap.prev }).eq("id", snap.id);
+            }
+            for (const snap of prodSnapshots) {
+              await sb.from("products").update({ stock: snap.prev }).eq("id", snap.id);
             }
             throw new Error(`Rollback aplicado (${rpcRes.error.message}): ${fallbackErr.message || fallbackErr}`);
           }
