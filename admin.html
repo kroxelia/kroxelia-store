@@ -304,6 +304,7 @@
     const { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } = window.KROXELIA_CONFIG;
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const money = n => "$" + Number(n || 0).toFixed(2);
+    const normKey = s => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const SKU_PAD = 4;
 
     const BRAND_PREFIX_OVERRIDES = {};
@@ -392,13 +393,32 @@
     }
 
     function generateVariantMatrix() {
-      const sizes = (document.getElementById("vmSizesInput").value || "")
+      const sizesRaw = (document.getElementById("vmSizesInput").value || "")
         .split(",").map(s => s.trim()).filter(Boolean);
-      const colors = (document.getElementById("vmColorsInput").value || "")
+      const colorsRaw = (document.getElementById("vmColorsInput").value || "")
         .split(",").map(s => s.trim()).filter(Boolean).map(entry => {
           const [name, hex] = entry.split(":").map(x => x.trim());
           return { name, hex: hex || "#1A1A1A" };
         });
+
+      const sizes = [];
+      const seenSizes = new Set();
+      for (const s of sizesRaw) {
+        const k = normKey(s);
+        if (!seenSizes.has(k)) {
+          seenSizes.add(k);
+          sizes.push(s);
+        }
+      }
+
+      const colors = [];
+      const seenColors = new Set();
+      for (const c of colorsRaw) {
+        const k = normKey(c.name);
+        if (!k || seenColors.has(k)) continue;
+        seenColors.add(k);
+        colors.push(c);
+      }
 
       if (!sizes.length || !colors.length) {
         return alert("Ingresa al menos una talla y un color para generar la matriz.");
@@ -409,7 +429,7 @@
       for (const size of sizes) {
         for (const c of colors) {
           const match = existing.find(
-            x => x.size.toLowerCase() === size.toLowerCase() && x.color.toLowerCase() === c.name.toLowerCase()
+            x => normKey(x.size) === normKey(size) && normKey(x.color) === normKey(c.name)
           );
           matrix.push({
             size,
@@ -431,8 +451,30 @@
       })).filter(r => r.size || r.color);
     }
 
+    function consolidateVariantRows(rows) {
+      const dedup = new Map();
+      for (const r of rows) {
+        const size = String(r.size || "").trim();
+        const color = String(r.color || "").trim();
+        const key = `${normKey(size)}::${normKey(color)}`;
+        const stock = Math.max(0, Number(r.stock || 0));
+        if (dedup.has(key)) {
+          const prev = dedup.get(key);
+          prev.stock += stock;
+        } else {
+          dedup.set(key, {
+            size,
+            color,
+            color_hex: r.color_hex || "#1A1A1A",
+            stock
+          });
+        }
+      }
+      return [...dedup.values()];
+    }
+
     function syncTotalStockFromVariantEditor() {
-      const rows = collectVariantEditorRows();
+      const rows = consolidateVariantRows(collectVariantEditorRows());
       if (!rows.length) return;
       const total = rows.reduce((s, r) => s + Number(r.stock || 0), 0);
       const stockInput = document.getElementById("pfStock");
@@ -444,21 +486,17 @@
       if (delErr && !/does not exist|relation .*product_variants/i.test(delErr.message || "")) {
         throw delErr;
       }
-      if (!rows.length) return;
+      const clean = consolidateVariantRows(rows);
+      if (!clean.length) return;
 
-      const dedup = new Map();
-      for (const r of rows) {
-        const key = `${r.size.toLowerCase()}::${r.color.toLowerCase()}`;
-        dedup.set(key, {
-          product_id: productId,
-          size: r.size,
-          color: r.color,
-          color_hex: r.color_hex,
-          stock: Math.max(0, Number(r.stock || 0)),
-          is_active: true
-        });
-      }
-      const payload = [...dedup.values()];
+      const payload = clean.map(r => ({
+        product_id: productId,
+        size: r.size,
+        color: r.color,
+        color_hex: r.color_hex,
+        stock: Math.max(0, Number(r.stock || 0)),
+        is_active: true
+      }));
       const { error } = await sb.from("product_variants").insert(payload);
       if (error && !/does not exist|relation .*product_variants/i.test(error.message || "")) {
         throw error;
@@ -779,7 +817,7 @@
         skuInput.value = sku;
       }
 
-      const variantRows = !isPerfume ? collectVariantEditorRows() : [];
+      const variantRows = !isPerfume ? consolidateVariantRows(collectVariantEditorRows()) : [];
       const parsedSizes = parseSizeStockInput(document.getElementById("pfSizeStock").value);
       const computedStock = variantRows.length
         ? variantRows.reduce((s, r) => s + Number(r.stock || 0), 0)
@@ -800,8 +838,8 @@
         volume_ml: isPerfume ? (Number(document.getElementById("prodVolume").value) || null) : null,
         dimensions: !isPerfume ? (document.getElementById("pfDimensions").value.trim() || null) : null,
         colors: !isPerfume ? (document.getElementById("pfColors").value.trim() || null) : null,
-        sizes: !isPerfume ? (parsedSizes.sizesText || null) : null,
-        size_stock: !isPerfume ? parsedSizes.sizeStock : {}
+        sizes: !isPerfume ? (variantRows.length ? null : (parsedSizes.sizesText || null)) : null,
+        size_stock: !isPerfume ? (variantRows.length ? {} : parsedSizes.sizeStock) : {}
       };
 
       const file = document.getElementById("pfImageFile").files[0];
