@@ -226,6 +226,7 @@
     const cardSelection = new Map();
 
     const money = n => "$" + Number(n || 0).toFixed(2);
+    const normKey = s => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     const escapeHtml = s => String(s || "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -270,6 +271,10 @@
       { min: 1, price: 90 }
     ];
 
+    function buildCartKey(productId, variantId, size, color) {
+      return `${productId}::${variantId || ""}::${normKey(size)}::${normKey(color)}`;
+    }
+
     function loadSavedCart() {
       try {
         const parsed = JSON.parse(localStorage.getItem("kroxelia_cart") || "[]");
@@ -277,7 +282,7 @@
         return parsed
           .filter(item => item && item.product_id && Number(item.qty) > 0)
           .map(item => ({
-            key: item.key || `${item.product_id}::${item.variant_id || ""}::${item.size || ""}::${item.color || ""}`,
+            key: buildCartKey(item.product_id, item.variant_id || null, item.size || "", item.color || ""),
             product_id: item.product_id,
             variant_id: item.variant_id || null,
             size: item.size || "",
@@ -339,14 +344,22 @@
     function parseColors(raw) {
       if (!raw) return [];
       const list = Array.isArray(raw) ? raw : String(raw).split(",");
-      return list.map(item => String(item).trim()).filter(Boolean).map(entry => {
+      const out = [];
+      const seen = new Set();
+      for (const item of list) {
+        const entry = String(item).trim();
+        if (!entry) continue;
         const [namePart, hexPart] = entry.split(":").map(s => s.trim());
-        const key = (namePart || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        const name = namePart || entry;
+        const key = normKey(name);
+        if (seen.has(key)) continue;
+        seen.add(key);
         const hex = hexPart && /^#?[0-9a-fA-F]{3,8}$/.test(hexPart)
           ? (hexPart.startsWith("#") ? hexPart : `#${hexPart}`)
           : (COLOR_MAP[key] || "#C5A880");
-        return { name: namePart || entry, hex };
-      });
+        out.push({ name, hex });
+      }
+      return out;
     }
 
     function parseSizeEntries(product) {
@@ -396,15 +409,28 @@
 
     function getCrossAvailability(product) {
       const rows = getProductVariantRows(product);
-      const sizes = [...new Set(rows.map(r => r.size).filter(Boolean))];
+
+      const sizes = [];
+      const seenSize = new Set();
+      for (const r of rows) {
+        const sz = String(r.size || "").trim();
+        if (!sz) continue;
+        const k = normKey(sz);
+        if (!seenSize.has(k)) {
+          seenSize.add(k);
+          sizes.push(sz);
+        }
+      }
+
       const colors = [];
       const seenColor = new Set();
       for (const r of rows) {
-        if (!r.color) continue;
-        const key = r.color.toLowerCase();
-        if (!seenColor.has(key)) {
-          seenColor.add(key);
-          colors.push({ name: r.color, hex: r.color_hex || COLOR_MAP[key] || "#C5A880" });
+        const col = String(r.color || "").trim();
+        if (!col) continue;
+        const k = normKey(col);
+        if (!seenColor.has(k)) {
+          seenColor.add(k);
+          colors.push({ name: col, hex: r.color_hex || COLOR_MAP[k] || "#C5A880" });
         }
       }
 
@@ -414,29 +440,33 @@
       const activeColor = existing?.color ?? (firstAvailRow?.color || colors[0]?.name || "");
       cardSelection.set(product.id, { size: activeSize, color: activeColor });
 
+      const activeSizeKey = normKey(activeSize);
+      const activeColorKey = normKey(activeColor);
+
       const sizeHasStockForColor = (sz) => {
-        const matches = rows.filter(r => r.size === sz && (!activeColor || r.color === activeColor));
-        if (matches.length) return matches.some(r => Number(r.stock || 0) > 0);
-        return rows.filter(r => r.size === sz).some(r => Number(r.stock || 0) > 0);
+        const szKey = normKey(sz);
+        if (!activeColorKey) return rows.some(r => normKey(r.size) === szKey && Number(r.stock || 0) > 0);
+        return rows.some(r => normKey(r.size) === szKey && normKey(r.color) === activeColorKey && Number(r.stock || 0) > 0);
       };
 
       const colorHasStockForSize = (col) => {
-        const matches = rows.filter(r => r.color === col && (!activeSize || r.size === activeSize));
-        if (matches.length) return matches.some(r => Number(r.stock || 0) > 0);
-        return rows.filter(r => r.color === col).some(r => Number(r.stock || 0) > 0);
+        const colKey = normKey(col);
+        if (!activeSizeKey) return rows.some(r => normKey(r.color) === colKey && Number(r.stock || 0) > 0);
+        return rows.some(r => normKey(r.color) === colKey && normKey(r.size) === activeSizeKey && Number(r.stock || 0) > 0);
       };
 
       const exactMatch = rows.find(
-        r => (r.size || "") === (activeSize || "") && (r.color || "") === (activeColor || "")
+        r => normKey(r.size) === activeSizeKey && normKey(r.color) === activeColorKey
       );
 
       const totalVariantStock = rows.length
         ? rows.reduce((s, r) => s + Number(r.stock || 0), 0)
         : Number(product.stock || 0);
 
-      const activeStock = exactMatch
-        ? Number(exactMatch.stock || 0)
-        : totalVariantStock;
+      // Stock exacto de la combinación activa; si no existe esa combinación, es 0 (nunca el total global)
+      const activeStock = rows.length
+        ? (exactMatch ? Number(exactMatch.stock || 0) : 0)
+        : Number(product.stock || 0);
 
       return {
         rows,
@@ -456,7 +486,19 @@
       const p = products.find(x => x.id === productId);
       if (!p) return;
       const prev = cardSelection.get(productId) || {};
-      cardSelection.set(productId, { size, color: prev.color || "" });
+      const rows = getProductVariantRows(p);
+      const szKey = normKey(size);
+      let nextColor = prev.color || "";
+
+      const currentComboOk = rows.some(
+        r => normKey(r.size) === szKey && normKey(r.color) === normKey(nextColor) && Number(r.stock || 0) > 0
+      );
+      if (!currentComboOk) {
+        const alt = rows.find(r => normKey(r.size) === szKey && Number(r.stock || 0) > 0);
+        if (alt) nextColor = alt.color;
+      }
+
+      cardSelection.set(productId, { size, color: nextColor });
       renderProducts();
     }
 
@@ -464,16 +506,20 @@
       const p = products.find(x => x.id === productId);
       if (!p) return;
       const prev = cardSelection.get(productId) || {};
-      cardSelection.set(productId, { size: prev.size || "", color: colorName });
-      renderProducts();
-    }
+      const rows = getProductVariantRows(p);
+      const colKey = normKey(colorName);
+      let nextSize = prev.size || "";
 
-    function getActiveVariantKey(product) {
-      const kind = getCategoryKind(product);
-      if (kind !== "apparel") return `${product.id}::::`;
-      const avail = getCrossAvailability(product);
-      const vId = avail.exactMatch?.id || "";
-      return `${product.id}::${vId}::${avail.activeSize}::${avail.activeColor}`;
+      const currentComboOk = rows.some(
+        r => normKey(r.color) === colKey && normKey(r.size) === normKey(nextSize) && Number(r.stock || 0) > 0
+      );
+      if (!currentComboOk) {
+        const alt = rows.find(r => normKey(r.color) === colKey && Number(r.stock || 0) > 0);
+        if (alt) nextSize = alt.size;
+      }
+
+      cardSelection.set(productId, { size: nextSize, color: colorName });
+      renderProducts();
     }
 
     function renderCardAction(productId, stock) {
@@ -496,7 +542,7 @@
         }
       }
 
-      const itemKey = `${productId}::${variantId || ""}::${size}::${color}`;
+      const itemKey = buildCartKey(productId, variantId, size, color);
       const qty = getCartQty(productId, itemKey);
 
       if (effectiveStock <= 0) {
@@ -546,7 +592,7 @@
       }
 
       const clamped = Math.max(0, Math.min(nextQty, maxStock));
-      const itemKey = `${productId}::${variantId || ""}::${size}::${color}`;
+      const itemKey = buildCartKey(productId, variantId, size, color);
       const idx = cart.findIndex(item => item.key === itemKey);
 
       if (clamped === 0) {
@@ -582,11 +628,6 @@
       updateCartBadge();
       affectedIds.forEach(updateProductCardAction);
       renderCart();
-    }
-
-    function isLvProduct(product) {
-      const text = `${product?.collection || ""} ${product?.category || ""} ${product?.brand || ""} ${product?.name || ""}`.toLowerCase();
-      return text.includes("louis vuitton") || text.includes("luis vuitton") || /\blv\b/.test(text);
     }
 
     function getUnitPrice(product, combinedPerfumeQty) {
@@ -721,7 +762,7 @@
             <div class="size-bar" onclick="event.stopPropagation()">
               ${avail.sizes.map(sz => {
                 const enabled = avail.sizeHasStockForColor(sz);
-                const active = enabled && avail.activeSize === sz;
+                const active = enabled && normKey(avail.activeSize) === normKey(sz);
                 return `<button type="button" class="size-chip ${!enabled ? "is-soldout" : ""} ${active ? "is-selected" : ""}" ${!enabled ? "disabled" : ""} onclick="selectProductSize('${escapeJsAttr(product.id)}', '${escapeJsAttr(sz)}')">${escapeHtml(sz)}</button>`;
               }).join("")}
             </div>
@@ -747,7 +788,7 @@
           <span class="product-card__gender ${genderClass}">${genderLabel}</span>
           <div class="product-card__meta product-meta-conditional">
             <div class="product-meta-line">Tipo: <strong>${perfumeType}</strong></div>
-            <div class="product-card__ml product-meta-line">Capacidad: <strong>${volumeLabel}</strong></div>
+            <div class="product-meta-line">Capacidad: <strong>${volumeLabel}</strong></div>
           </div>
         `;
       }
@@ -779,7 +820,7 @@
             <div class="color-swatches" onclick="event.stopPropagation()">
               ${visibleColors.map(c => {
                 const enabled = avail.colorHasStockForSize(c.name);
-                const active = enabled && avail.activeColor === c.name;
+                const active = enabled && normKey(avail.activeColor) === normKey(c.name);
                 return `<button type="button" class="color-swatch ${!enabled ? "is-soldout" : ""} ${active ? "is-active" : ""}" style="background:${escapeHtml(c.hex)}" title="${escapeHtml(c.name)}" aria-label="${escapeHtml(c.name)}" ${!enabled ? "disabled" : ""} onclick="selectProductColor('${escapeJsAttr(product.id)}', '${escapeJsAttr(c.name)}')"></button>`;
               }).join("")}
               ${moreCount > 0 ? `<span class="color-swatch-more">+${moreCount}</span>` : ""}
@@ -1028,6 +1069,10 @@
       if (item.variant_id) {
         const vObj = variants.find(v => v.id === item.variant_id);
         if (vObj) maxStock = Number(vObj.stock ?? 0);
+      } else if (getCategoryKind(p) === "apparel") {
+        const rows = getProductVariantRows(p);
+        const match = rows.find(r => normKey(r.size) === normKey(item.size) && normKey(r.color) === normKey(item.color));
+        if (match) maxStock = Number(match.stock ?? 0);
       }
 
       const next = item.qty + delta;
