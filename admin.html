@@ -143,6 +143,9 @@
               </div>
               <div id="variantRowsContainer"></div>
             </div>
+
+            <!-- Fotografías independientes por color (respaldo: foto principal) -->
+            <div id="colorImagesEditor"></div>
           </div>
 
           <div class="field">
@@ -313,6 +316,7 @@
     let brandPrefixMap = new Map();
     let brandSkuTimer;
     let previewObjectUrl = null;
+    let productColorImages = {}; // { [normalizedColor]: url }
 
     function getProductVariants(productId) {
       return allVariants.filter(v => v.product_id === productId && v.is_active !== false);
@@ -343,6 +347,7 @@
       previewObjectUrl = URL.createObjectURL(file);
       preview.src = previewObjectUrl;
       preview.classList.remove("hidden");
+      renderColorImagesEditor();
     });
 
     function isPerfumeCategoryId(categoryId) {
@@ -358,9 +363,127 @@
       const isPerfume = isPerfumeCategoryId(catId);
       document.getElementById("perfumeFieldsGroup").classList.toggle("hidden", !isPerfume);
       document.getElementById("nonPerfumeFieldsGroup").classList.toggle("hidden", isPerfume);
+      if (!isPerfume) renderColorImagesEditor();
     }
 
     document.getElementById("pfCategory").addEventListener("change", toggleProductCategoryFields);
+
+    /* ===== FOTOGRAFÍAS POR COLOR (color_images) ===== */
+    function parseColorLabel(raw) {
+      const [name] = String(raw || "").split(":").map(x => x.trim());
+      return name || "";
+    }
+
+    function extractConfiguredColors() {
+      const rawColors = String(document.getElementById("pfColors")?.value || "")
+        .split(",")
+        .map(c => parseColorLabel(c))
+        .filter(Boolean);
+
+      const fromVariants = collectVariantEditorRows()
+        .map(r => parseColorLabel(r.color))
+        .filter(Boolean);
+
+      const rules = window.KROXELIA_RULES;
+      const seen = new Map();
+      for (const c of [...rawColors, ...fromVariants]) {
+        const key = rules?.normalizeColorKey ? rules.normalizeColorKey(c) : normKey(c);
+        if (key && !seen.has(key)) seen.set(key, c);
+      }
+      return Array.from(seen.entries());
+    }
+
+    function renderColorImagesEditor(existingMap = null) {
+      const rules = window.KROXELIA_RULES;
+
+      if (existingMap && typeof existingMap === "object") {
+        const nextMap = {};
+        for (const [k, v] of Object.entries(existingMap)) {
+          const key = rules?.normalizeColorKey ? rules.normalizeColorKey(k) : normKey(k);
+          if (key && v) nextMap[key] = v;
+        }
+        productColorImages = nextMap;
+      }
+
+      const host = document.getElementById("colorImagesEditor");
+      if (!host) return;
+
+      const colors = extractConfiguredColors();
+      if (!colors.length) {
+        host.innerHTML = `
+          <div class="color-images-box">
+            <small style="color:var(--muted);">
+              Agrega colores en "Colores" o en variantes para asignar fotos independientes por color (respaldo: foto principal).
+            </small>
+          </div>
+        `;
+        return;
+      }
+
+      const fallbackSrc = document.getElementById("pfPreview")?.getAttribute("src") || "";
+
+      host.innerHTML = `
+        <div class="color-images-box">
+          <strong>Fotografías por color (opcional · WebP automático)</strong>
+          <div class="color-images-grid">
+            ${colors.map(([key, label]) => {
+              const url = productColorImages[key] || "";
+              const preview = url || fallbackSrc;
+              return `
+                <div class="color-image-card" data-color-key="${key}">
+                  <div class="color-image-card__head">
+                    <span>${label}</span>
+                    <small style="color:var(--muted);">${url ? "Propia" : "Principal"}</small>
+                  </div>
+                  ${preview
+                    ? `<img class="color-image-card__thumb" src="${preview}" alt="${label}" />`
+                    : `<div class="color-image-card__thumb"></div>`}
+                  <input type="file" accept="image/*" class="color-img-file" data-color-key="${key}" />
+                  ${url
+                    ? `<button type="button" class="btn btn-outline btn-sm color-img-clear" data-color-key="${key}">Quitar foto</button>`
+                    : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      host.querySelectorAll(".color-img-file").forEach(input => {
+        input.addEventListener("change", async (e) => {
+          const file = e.target.files?.[0];
+          const key = e.target.dataset.colorKey;
+          if (!file || !key) return;
+
+          try {
+            const webp = await compressToWebP(file);
+            const path = `color_${key}_${Date.now()}.webp`;
+            const { error: upErr } = await sb.storage
+              .from(STORAGE_BUCKET)
+              .upload(path, webp, { contentType: "image/webp" });
+            if (upErr) throw upErr;
+
+            const { data: pub } = sb.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+            productColorImages[key] = pub.publicUrl;
+            renderColorImagesEditor();
+          } catch (err) {
+            alert("Error subiendo foto de color: " + (err.message || err));
+          } finally {
+            e.target.value = "";
+          }
+        });
+      });
+
+      host.querySelectorAll(".color-img-clear").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.colorKey;
+          delete productColorImages[key];
+          renderColorImagesEditor();
+        });
+      });
+    }
+
+    document.getElementById("pfColors").addEventListener("input", () => renderColorImagesEditor());
 
     /* ===== EDITOR DE VARIANTES (TALLA + COLOR + STOCK) ===== */
     function renderVariantEditorRows(rows = []) {
@@ -370,6 +493,7 @@
       const list = rows.length ? rows : [{ size: "S", color: "Negro", color_hex: "#1A1A1A", stock: 0 }];
       list.forEach(r => addVariantEditorRow(r));
       syncTotalStockFromVariantEditor();
+      renderColorImagesEditor();
     }
 
     function addVariantEditorRow(seed = {}) {
@@ -383,10 +507,12 @@
         <input type="number" class="vr-stock" min="0" step="1" placeholder="Stock" value="${Number(seed.stock ?? 0)}" />
         <button type="button" class="btn btn-danger btn-sm vr-del">✕</button>
       `;
+      row.querySelector(".vr-color").addEventListener("input", () => renderColorImagesEditor());
       row.querySelector(".vr-stock").addEventListener("input", syncTotalStockFromVariantEditor);
       row.querySelector(".vr-del").addEventListener("click", () => {
         row.remove();
         syncTotalStockFromVariantEditor();
+        renderColorImagesEditor();
       });
       wrap.appendChild(row);
       syncTotalStockFromVariantEditor();
@@ -750,9 +876,11 @@
       ["pfSku","pfName","pfBrand","pfCollection","pfPrice","pfCost","pfStock","pfDesc","prodGender","prodConcentration","prodVolume","pfDimensions","pfColors","pfSizeStock","vmSizesInput","vmColorsInput"]
         .forEach(id => document.getElementById(id).value = "");
       document.getElementById("pfSku").value = generateNextSkuForBrand("");
-      renderVariantEditorRows([]);
+      productColorImages = {};
       resetProductImageInput();
+      renderVariantEditorRows([]);
       toggleProductCategoryFields();
+      renderColorImagesEditor({});
       document.getElementById("productFormBox").classList.remove("hidden");
     }
 
@@ -787,6 +915,8 @@
         img.src = p.primary_image_url;
         img.classList.remove("hidden");
       }
+
+      renderColorImagesEditor(p.color_images || {});
     }
 
     async function compressToWebP(file) {
@@ -839,7 +969,8 @@
         dimensions: !isPerfume ? (document.getElementById("pfDimensions").value.trim() || null) : null,
         colors: !isPerfume ? (document.getElementById("pfColors").value.trim() || null) : null,
         sizes: !isPerfume ? (variantRows.length ? null : (parsedSizes.sizesText || null)) : null,
-        size_stock: !isPerfume ? (variantRows.length ? {} : parsedSizes.sizeStock) : {}
+        size_stock: !isPerfume ? (variantRows.length ? {} : parsedSizes.sizeStock) : {},
+        color_images: !isPerfume ? productColorImages : {}
       };
 
       const file = document.getElementById("pfImageFile").files[0];
