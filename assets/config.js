@@ -15,6 +15,14 @@ window.KROXELIA_RULES = {
     return String(category).trim().toLowerCase();
   },
 
+  normalizeColorKey(color = "") {
+    return String(color || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+  },
+
   isPerfume(productOrCategory) {
     const raw =
       typeof productOrCategory === "string"
@@ -49,6 +57,35 @@ window.KROXELIA_RULES = {
     if (cat.includes("lente") || cat.includes("gafa") || cat.includes("sunglass")) return "glasses";
     if (cat.includes("ropa") || cat.includes("prenda") || cat.includes("apparel")) return "clothing";
     return "other";
+  },
+
+  getCategoryDisplayLabel(productOrCategory) {
+    const raw =
+      typeof productOrCategory === "string"
+        ? productOrCategory
+        : productOrCategory?.categoryName || productOrCategory?.category || "";
+    const kind = this.getCategoryKind(raw);
+    const labels = {
+      perfume: "perfumes",
+      bag: "bolsas",
+      clothing: "ropa",
+      glasses: "lentes"
+    };
+    if (labels[kind]) return labels[kind];
+    const clean = String(raw || "otros").trim().toLowerCase();
+    return clean || "otros";
+  },
+
+  resolveColorImageUrl(product = {}, color = "", fallbackUrl = "") {
+    const primary = fallbackUrl || product.primary_image_url || product.image || "";
+    const map = product.color_images || product.colorImages;
+    if (!color || !map || typeof map !== "object") return primary;
+    const key = this.normalizeColorKey(color);
+    if (map[key]) return map[key];
+    const foundEntry = Object.entries(map).find(
+      ([k]) => this.normalizeColorKey(k) === key
+    );
+    return (foundEntry && foundEntry[1]) || primary;
   },
 
   getConditionalFields(product = {}) {
@@ -173,6 +210,56 @@ window.KroxeliaPricing = {
       nonPerfumeQty,
       nonPerfumeSubtotal,
       grandTotal: perfumeSubtotal + perfumeShipping + nonPerfumeSubtotal
+    };
+  },
+
+  calculateCategoryBreakdown(items = [], options = {}) {
+    const rules = window.KROXELIA_RULES;
+    const list = Array.isArray(items) ? items : [];
+    const totals = this.calculateCartTotals(list, options);
+
+    const nonPerfumeBuckets = new Map();
+
+    for (const item of list) {
+      const qty = Math.max(0, Number(item?.qty || item?.quantity || 0));
+      if (qty === 0 || rules.isPerfume(item)) continue;
+      const basePrice = Number(item?.price ?? item?.unit_price ?? 0);
+      const label = rules.getCategoryDisplayLabel(item);
+      const key = rules.normalizeCategory(label);
+      const prev = nonPerfumeBuckets.get(key) || { key, label, qty: 0, subtotal: 0 };
+      prev.qty += qty;
+      prev.subtotal += basePrice * qty;
+      nonPerfumeBuckets.set(key, prev);
+    }
+
+    const lines = [];
+    if (totals.perfumeQty > 0) {
+      lines.push({
+        key: "perfume",
+        label: "perfumes",
+        title: "Subtotal perfumes",
+        qty: totals.perfumeQty,
+        subtotal: totals.perfumeSubtotal
+      });
+    }
+
+    for (const bucket of nonPerfumeBuckets.values()) {
+      lines.push({
+        key: bucket.key,
+        label: bucket.label,
+        title: `Subtotal ${bucket.label}`,
+        qty: bucket.qty,
+        subtotal: bucket.subtotal
+      });
+    }
+
+    const generalSubtotal = totals.perfumeSubtotal + totals.nonPerfumeSubtotal;
+
+    return {
+      ...totals,
+      lines,
+      generalSubtotal,
+      grandTotal: generalSubtotal + totals.perfumeShipping
     };
   }
 };
