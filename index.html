@@ -321,13 +321,13 @@
     }
 
     function getCategoryLabel(product) {
-      const catObj = categories.find(c => c.id === product?.category_id);
-      return catObj?.name || product?.category || "Catálogo";
+      const catObj = categories.find(c => String(c.id) === String(product?.category_id));
+      return catObj?.name || product?.category_name || product?.category || "Catálogo";
     }
 
     function getCategoryKind(product) {
-      const catObj = categories.find(c => c.id === product?.category_id);
-      const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category || ""}`.toLowerCase();
+      const catObj = categories.find(c => String(c.id) === String(product?.category_id));
+      const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.category_name || ""} ${product?.category_slug || ""} ${product?.category || ""}`.toLowerCase();
       if (["lente", "gafa", "glass", "sunglass", "optica"].some(k => text.includes(k))) return "eyewear";
       if (["bolsa", "bolso", "bag", "cartera", "mochila"].some(k => text.includes(k))) return "bag";
       if (["ropa", "clothing", "camisa", "playera", "sudadera", "vestido", "pantalon", "short", "conjunto"].some(k => text.includes(k))) return "apparel";
@@ -337,7 +337,7 @@
     function isPerfumeProduct(product) {
       const kind = getCategoryKind(product);
       if (kind !== "perfume") return false;
-      const catObj = categories.find(c => c.id === product?.category_id);
+      const catObj = categories.find(c => String(c.id) === String(product?.category_id));
       const text = `${catObj?.name || ""} ${catObj?.slug || ""} ${product?.concentration || ""} ${product?.type || ""} ${product?.sku || ""}`.toLowerCase();
       if (
         isLvProduct(product) ||
@@ -455,13 +455,11 @@
       const activeSizeKey = normKey(activeSize);
       const activeColorKey = normKey(activeColor);
 
-      // Sin cascada: la talla solo se bloquea si no tiene stock en NINGUNA variante
       const sizeHasAnyStock = (sz) => {
         const szKey = normKey(sz);
         return rows.some(r => normKey(r.size) === szKey && Number(r.stock || 0) > 0);
       };
 
-      // Evaluación cruzada: colores disponibles para la talla activa
       const colorHasStockForSize = (col) => {
         const colKey = normKey(col);
         if (!activeSizeKey) return rows.some(r => normKey(r.color) === colKey && Number(r.stock || 0) > 0);
@@ -665,6 +663,7 @@
         ? breakdownHelper(enrichedItems.map(entry => ({
             category: entry.categoryLabel,
             qty: entry.qty,
+            price: entry.unitPrice,
             unitPrice: entry.unitPrice,
             isPerfume: entry.isPerfume
           })))
@@ -684,7 +683,7 @@
       if (!Array.isArray(categoriesBreakdown) || !categoriesBreakdown.length) return "";
       return categoriesBreakdown.map(cat => `
         <div class="cart-summary-row">
-          <span>Subtotal ${escapeHtml(cat.category)} (${cat.units})</span>
+          <span>Subtotal ${escapeHtml(cat.category || cat.label)} (${cat.units ?? cat.qty})</span>
           <strong>${money(cat.subtotal)}</strong>
         </div>
       `).join("");
@@ -710,11 +709,16 @@
     }
 
     function renderCategories() {
-      const validIds = new Set(products.map(p => p.category_id));
-      const visibleCats = categories.filter(c => c.is_active && validIds.has(c.id));
+      const validIds = new Set(products.map(p => String(p.category_id ?? "")).filter(Boolean));
+      const validNames = new Set(
+        products.map(p => normKey(p.category_name || p.category_slug || p.category || "")).filter(Boolean)
+      );
+      const visibleCats = categories.filter(c =>
+        c.is_active && (validIds.has(String(c.id)) || validNames.has(normKey(c.name || c.slug)))
+      );
       const pills = document.getElementById("categoryPills");
       pills.innerHTML = `<button class="pill ${activeCategory === "" ? "active" : ""}" onclick="setCategory('')">Todo</button>` +
-        visibleCats.map(c => `<button class="pill ${activeCategory === c.id ? "active" : ""}" onclick="setCategory('${c.id}')">${escapeHtml(c.name)}</button>`).join("");
+        visibleCats.map(c => `<button class="pill ${String(activeCategory) === String(c.id) ? "active" : ""}" onclick="setCategory('${escapeJsAttr(c.id)}')">${escapeHtml(c.name)}</button>`).join("");
     }
 
     function setCategory(id) {
@@ -859,8 +863,16 @@
       const brand = document.getElementById("brandFilter").value;
       const sort = document.getElementById("sortFilter").value;
 
+      const activeCatObj = categories.find(c => String(c.id) === String(activeCategory));
+      const activeCatNorm = activeCatObj ? normKey(activeCatObj.name || activeCatObj.slug) : "";
+
       let list = products.filter(p => {
-        if (activeCategory && p.category_id !== activeCategory) return false;
+        if (activeCategory) {
+          const sameId = p.category_id != null && String(p.category_id) === String(activeCategory);
+          const prodCatNorm = normKey(p.category_name || p.category_slug || p.category || "");
+          const sameName = activeCatNorm && prodCatNorm && prodCatNorm === activeCatNorm;
+          if (!sameId && !sameName) return false;
+        }
         if (brand && p.brand !== brand) return false;
         if (sort === "featured" && !p.is_featured) return false;
         if (sort === "promo" && !p.is_promo) return false;
@@ -919,7 +931,6 @@
         `;
       }).join("");
 
-      // Evita parpadeo de imagen si la URL resuelta no cambió respecto al render previo
       grid.querySelectorAll(".product-card[data-product-id]").forEach(card => {
         const prevCard = existingCards.get(card.dataset.productId);
         const prevImg = prevCard?.querySelector(".product-card__media img");
@@ -1139,7 +1150,7 @@
       }).join("\n");
 
       const categoryLines = (totals.categories || [])
-        .map(cat => `Subtotal ${cat.category} (${cat.units}): ${money(cat.subtotal)}`)
+        .map(cat => `Subtotal ${cat.category || cat.label} (${cat.units ?? cat.qty}): ${money(cat.subtotal)}`)
         .join("\n");
 
       const shippingLine = totals.isFreeShipping ? "Gratis" : money(totals.shippingCost);
