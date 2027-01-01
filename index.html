@@ -216,6 +216,7 @@
     let activeCategory = "";
     let cart = loadSavedCart();
     const cardSelection = new Map();
+    let __calcCartTotalsGuard = false;
 
     const money = n => "$" + Number(n || 0).toFixed(2);
     const normKey = s => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -266,7 +267,7 @@
     function resolveProductImage(product, colorName = "") {
       const resolver = window.KROXELIA_RULES?.resolveColorImageUrl;
       if (typeof resolver === "function") {
-        return resolver(product, colorName, PLACEHOLDER_IMG);
+        return resolver.call(window.KROXELIA_RULES, product, colorName, PLACEHOLDER_IMG);
       }
       return product?.primary_image_url || PLACEHOLDER_IMG;
     }
@@ -658,25 +659,53 @@
     }
 
     function calculateCartTotals(enrichedItems = []) {
-      const breakdownHelper = window.KroxeliaPricing?.calculateCategoryBreakdown;
-      const breakdown = typeof breakdownHelper === "function"
-        ? breakdownHelper(enrichedItems.map(entry => ({
-            category: entry.categoryLabel,
-            qty: entry.qty,
-            price: entry.unitPrice,
-            unitPrice: entry.unitPrice,
-            isPerfume: entry.isPerfume
-          })))
-        : { categories: [], perfumeSubtotal: 0, otherSubtotal: 0, subtotal: 0, perfumeUnits: 0 };
+      if (__calcCartTotalsGuard) {
+        return {
+          categories: [],
+          lines: [],
+          perfumeSubtotal: 0,
+          otherSubtotal: 0,
+          subtotal: 0,
+          perfumeUnits: 0,
+          ratePerPerfume: 0,
+          shippingCost: 0,
+          isFreeShipping: true,
+          total: 0
+        };
+      }
+      __calcCartTotalsGuard = true;
+      try {
+        const helper = window.KroxeliaPricing?.calculateCategoryBreakdown;
+        const breakdown = typeof helper === "function"
+          ? helper.call(window.KroxeliaPricing, enrichedItems.map(entry => ({
+              category: entry.categoryLabel,
+              qty: entry.qty,
+              price: entry.unitPrice,
+              unitPrice: entry.unitPrice,
+              isPerfume: entry.isPerfume
+            })))
+          : { categories: [], perfumeSubtotal: 0, otherSubtotal: 0, subtotal: 0, perfumeUnits: 0 };
 
-      const shipping = calculateShippingCost(breakdown.perfumeUnits);
-      return {
-        ...breakdown,
-        ratePerPerfume: shipping.ratePerPerfume,
-        shippingCost: shipping.shippingCost,
-        isFreeShipping: shipping.isFreeShipping,
-        total: breakdown.subtotal + shipping.shippingCost
-      };
+        const perfumeUnits = Number(breakdown.perfumeUnits ?? breakdown.perfumeQty ?? 0);
+        const subtotal = Number(breakdown.subtotal ?? breakdown.generalSubtotal ?? 0);
+        const shipping = calculateShippingCost(perfumeUnits);
+        const categoriesBreakdown = Array.isArray(breakdown.categories)
+          ? breakdown.categories
+          : (Array.isArray(breakdown.lines) ? breakdown.lines : []);
+
+        return {
+          ...breakdown,
+          categories: categoriesBreakdown,
+          perfumeUnits,
+          subtotal,
+          ratePerPerfume: shipping.ratePerPerfume,
+          shippingCost: shipping.shippingCost,
+          isFreeShipping: shipping.isFreeShipping,
+          total: subtotal + shipping.shippingCost
+        };
+      } finally {
+        __calcCartTotalsGuard = false;
+      }
     }
 
     function renderCategoryBreakdownHtml(categoriesBreakdown = []) {
