@@ -1000,7 +1000,7 @@ table.pricing-table tbody td {
   display: none !important;
 }
 
-/* Desglose del carrito (perfumes + envío vs no-perfumes sin envío) */
+/* Desglose del carrito (subtotales dinámicos por categoría + envío de perfumes) */
 .cart-breakdown-row {
   display: flex;
   justify-content: space-between;
@@ -1082,4 +1082,47 @@ table.pricing-table tbody td {
   .variant-row-grid {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Foto independiente por color en admin.html */
+.color-images-box {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.color-images-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.color-image-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.color-image-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.color-image-card__thumb {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
